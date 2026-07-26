@@ -2,21 +2,20 @@ import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { 
   LogIn, Lock, User, Save, Plus, Trash2, Edit3, LogOut, 
-  Terminal, Cpu, Code2, Network, Globe, Sparkles, AlertCircle, CheckCircle, RefreshCw
+  Terminal, Cpu, Code2, Network, Globe, Sparkles, AlertCircle, CheckCircle, RefreshCw, Eye, Search, Layers, X, ArrowUpRight, Laptop, Pill
 } from "lucide-react";
 import Toast from "../components/Toast";
 import API_BASE from "../utils/api";
 import Logo from "../components/Logo";
+import SkillIcon, { SKILL_ICON_LIST } from "../components/SkillIcon";
 
-// Map icon string to Lucide icon component
-const iconMap = {
-  Terminal,
-  Cpu,
-  Code2,
-  Network,
-  Globe,
-  Sparkles
-};
+// Preset tech tags for quick selection in Projects
+const PRESET_TECH_TAGS = [
+  "React", "Node.js", "Express", "MongoDB", "Tailwind CSS",
+  "Python", "C++", "C", "Firebase", "Gemini AI", "Vercel",
+  "REST API", "Next.js", "JavaScript", "HTML5", "CSS3",
+  "Git", "AWS", "GCP", "Docker", "Redux", "TypeScript"
+];
 
 export default function Admin() {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
@@ -25,7 +24,7 @@ export default function Admin() {
   const [loginError, setLoginError] = useState("");
   const [isSubmittingLogin, setIsSubmittingLogin] = useState(false);
 
-  // Tabs: 'banner' | 'skills' | 'projects'
+  // Tabs: 'banner' | 'about' | 'skills' | 'experience' | 'projects' | 'messages'
   const [activeTab, setActiveTab] = useState("banner");
   
   // Portfolio Data
@@ -39,7 +38,21 @@ export default function Admin() {
     },
     skills: [],
     projects: [],
-    about: { title: "", description: "", mission: "", locationCurrent: "", locationNative: "" },
+    about: {
+      title: "",
+      statement: "",
+      description: "",
+      quote: "",
+      dob: "",
+      age: "",
+      education: "",
+      location: "",
+      email: "",
+      imageUrl: "",
+      mission: "",
+      locationCurrent: "",
+      locationNative: ""
+    },
     experience: [],
     contactMessages: []
   });
@@ -51,6 +64,12 @@ export default function Admin() {
   const [editingSkill, setEditingSkill] = useState(null);
   const [editingProject, setEditingProject] = useState(null);
   const [editingExperience, setEditingExperience] = useState(null);
+  const [customTagInput, setCustomTagInput] = useState("");
+  
+  // Icon Selector Modal State inside Skill Editor
+  const [showIconPicker, setShowIconPicker] = useState(false);
+  const [iconSearch, setIconSearch] = useState("");
+  const [iconCategory, setIconCategory] = useState("All");
   
   // Custom Confirmation Modal State
   const [confirmDelete, setConfirmDelete] = useState(null); // { type, id, name }
@@ -72,7 +91,12 @@ export default function Admin() {
       const res = await fetch(`${API_BASE}/api/portfolio`);
       if (res.ok) {
         const data = await res.json();
-        setPortfolio(data);
+        setPortfolio(prev => ({
+          ...prev,
+          ...data,
+          about: { ...prev.about, ...(data.about || {}) },
+          homeBanner: { ...prev.homeBanner, ...(data.homeBanner || {}) }
+        }));
       }
     } catch (err) {
       console.error("Failed to fetch portfolio data:", err);
@@ -134,8 +158,10 @@ export default function Admin() {
       });
 
       if (res.ok) {
-        setPortfolio(updatedData);
-        setToast({ message: "Portfolio saved and deployed successfully!", type: "success" });
+        const resData = await res.json();
+        const freshPortfolio = resData.data || updatedData;
+        setPortfolio(freshPortfolio);
+        setToast({ message: "Portfolio saved and updated successfully!", type: "success" });
         return true;
       } else {
         const errData = await res.json();
@@ -145,6 +171,19 @@ export default function Admin() {
     } catch (err) {
       setToast({ message: "Failed to connect to the server.", type: "error" });
       return false;
+    }
+  };
+
+  // Helper for textareas to handle Tab key for indentation
+  const handleKeyDownTab = (e) => {
+    if (e.key === "Tab") {
+      e.preventDefault();
+      const target = e.target;
+      const start = target.selectionStart;
+      const end = target.selectionEnd;
+      const value = target.value;
+      target.value = value.substring(0, start) + "  " + value.substring(end);
+      target.selectionStart = target.selectionEnd = start + 2;
     }
   };
 
@@ -169,9 +208,7 @@ export default function Admin() {
       id: String(portfolio.skills.length + 1).padStart(2, "0"),
       title: "",
       desc: "",
-      iconName: "Terminal",
-      color: "hover:border-ink/20 hover:shadow-[0_20px_40px_rgba(255,142,127,0.05)]",
-      textColor: "text-ink"
+      iconName: "Terminal"
     });
   };
 
@@ -180,7 +217,7 @@ export default function Admin() {
   };
 
   const handleSaveSkill = async () => {
-    if (!editingSkill.title || !editingSkill.desc) {
+    if (!editingSkill.title || !(editingSkill.desc || editingSkill.description)) {
       setToast({ message: "Please enter title and description for the skill.", type: "error" });
       return;
     }
@@ -188,12 +225,15 @@ export default function Admin() {
     let updatedSkills = [...portfolio.skills];
     const index = updatedSkills.findIndex(s => s.id === editingSkill.id);
     
+    const skillToSave = {
+      ...editingSkill,
+      desc: editingSkill.desc || editingSkill.description
+    };
+
     if (index >= 0) {
-      // Edit existing
-      updatedSkills[index] = editingSkill;
+      updatedSkills[index] = skillToSave;
     } else {
-      // Add new
-      updatedSkills.push(editingSkill);
+      updatedSkills.push(skillToSave);
     }
 
     const updatedPortfolio = { ...portfolio, skills: updatedSkills };
@@ -210,23 +250,56 @@ export default function Admin() {
   // Project Handlers
   const handleAddProjectInit = () => {
     setEditingProject({
-      id: "",
+      id: Date.now().toString(),
       title: "",
       subtitle: "",
       category: "Live Project",
       desc: "",
       image: "https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?w=800&q=80",
-      tags: [],
+      tags: ["React", "Node.js", "Tailwind CSS"],
+      points: [],
+      pointsText: "",
       link: ""
     });
   };
 
   const handleEditProjectInit = (project) => {
-    setEditingProject({ ...project });
+    const pointsArr = Array.isArray(project.points) ? project.points : (project.points ? project.points.split('\n').filter(Boolean) : []);
+    setEditingProject({
+      ...project,
+      points: pointsArr,
+      pointsText: pointsArr.join("\n"),
+      tags: Array.isArray(project.tags) ? project.tags : []
+    });
+  };
+
+  const toggleProjectTag = (tag) => {
+    if (!editingProject) return;
+    const currentTags = editingProject.tags || [];
+    if (currentTags.includes(tag)) {
+      setEditingProject({ ...editingProject, tags: currentTags.filter(t => t !== tag) });
+    } else {
+      setEditingProject({ ...editingProject, tags: [...currentTags, tag] });
+    }
+  };
+
+  const removeProjectTag = (tagToRemove) => {
+    if (!editingProject) return;
+    const currentTags = editingProject.tags || [];
+    setEditingProject({ ...editingProject, tags: currentTags.filter(t => t !== tagToRemove) });
+  };
+
+  const addCustomProjectTag = () => {
+    if (!customTagInput.trim() || !editingProject) return;
+    const tag = customTagInput.trim();
+    if (!editingProject.tags.includes(tag)) {
+      setEditingProject({ ...editingProject, tags: [...editingProject.tags, tag] });
+    }
+    setCustomTagInput("");
   };
 
   const handleSaveProject = async () => {
-    if (!editingProject.title || !editingProject.desc) {
+    if (!editingProject.title || !(editingProject.desc || editingProject.description)) {
       setToast({ message: "Please fill out project title and description", type: "error" });
       return;
     }
@@ -239,7 +312,16 @@ export default function Admin() {
       index = updatedProjects.findIndex(p => p.title === editingProject.title);
     }
 
-    const projectToSave = { ...editingProject, id: editingProject.id || Date.now().toString() };
+    const pointsParsed = editingProject.pointsText !== undefined 
+      ? editingProject.pointsText.split("\n").map(p => p.trim()).filter(Boolean)
+      : (Array.isArray(editingProject.points) ? editingProject.points : []);
+
+    const projectToSave = {
+      ...editingProject,
+      points: pointsParsed,
+      id: editingProject.id || Date.now().toString()
+    };
+    delete projectToSave.pointsText;
 
     if (index >= 0) {
       updatedProjects[index] = projectToSave;
@@ -261,7 +343,7 @@ export default function Admin() {
   // Experience Handlers
   const handleAddExperienceInit = () => {
     setEditingExperience({
-      id: "",
+      id: Date.now().toString(),
       role: "",
       company: "",
       duration: "",
@@ -339,15 +421,20 @@ export default function Admin() {
     }
   };
 
+  // Icon Selector Filtered List
+  const filteredIcons = SKILL_ICON_LIST.filter(item => {
+    const matchesCategory = iconCategory === "All" || item.category === iconCategory;
+    const matchesSearch = item.label.toLowerCase().includes(iconSearch.toLowerCase()) || 
+                          item.id.toLowerCase().includes(iconSearch.toLowerCase());
+    return matchesCategory && matchesSearch;
+  });
+
+  const categories = ["All", "Languages", "Algorithms", "Web & Fullstack", "AI & ML", "Data & Backend", "Tools & Cloud", "Special"];
+
   // Login view
   if (!isLoggedIn) {
     return (
       <div className="min-h-screen flex items-center justify-center pt-32 pb-24 px-8 bg-transparent text-ink relative">
-        <div className="absolute inset-0 z-0 pointer-events-none opacity-20">
-          <div className="absolute top-[30%] left-[25%] w-72 h-72 bg-transparent rounded-full blur-[100px]" />
-          <div className="absolute top-[50%] right-[25%] w-72 h-72 bg-transparent rounded-full blur-[100px]" />
-        </div>
-
         {toast && (
           <Toast
             message={toast.message}
@@ -386,7 +473,7 @@ export default function Admin() {
                 Admin ID
               </label>
               <div className="relative">
-                <span className="absolute left-4 top-1/2 -translate-y-1/2 text-ink/60/50">
+                <span className="absolute left-4 top-1/2 -translate-y-1/2 text-ink/50">
                   <User size={16} />
                 </span>
                 <input
@@ -394,7 +481,7 @@ export default function Admin() {
                   placeholder="admin"
                   value={adminId}
                   onChange={(e) => setAdminId(e.target.value)}
-                  className="w-full bg-paper border border-ink/20 rounded-xl pl-12 pr-4 py-4 text-ink placeholder:text-outline-variant/30 focus:outline-none focus:border-ink/20 transition-colors"
+                  className="w-full bg-paper border border-ink/20 rounded-xl pl-12 pr-4 py-4 text-ink focus:outline-none focus:border-ink/40 transition-colors"
                 />
               </div>
             </div>
@@ -404,7 +491,7 @@ export default function Admin() {
                 Password
               </label>
               <div className="relative">
-                <span className="absolute left-4 top-1/2 -translate-y-1/2 text-ink/60/50">
+                <span className="absolute left-4 top-1/2 -translate-y-1/2 text-ink/50">
                   <Lock size={16} />
                 </span>
                 <input
@@ -412,7 +499,7 @@ export default function Admin() {
                   placeholder="••••••••"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full bg-paper border border-ink/20 rounded-xl pl-12 pr-4 py-4 text-ink placeholder:text-outline-variant/30 focus:outline-none focus:border-ink/20 transition-colors"
+                  className="w-full bg-paper border border-ink/20 rounded-xl pl-12 pr-4 py-4 text-ink focus:outline-none focus:border-ink/40 transition-colors"
                 />
               </div>
             </div>
@@ -420,7 +507,7 @@ export default function Admin() {
             <button
               type="submit"
               disabled={isSubmittingLogin}
-              className="w-full flex items-center justify-center gap-2 py-4 rounded-xl bg-transparent border border-ink/30 text-ink font-bold hover:border-ink hover:text-paper hover:shadow-[0_0_15px_-2px_#ff8a7a] transition-all duration-300 scale-95 active:scale-90 font-bebas uppercase text-xs tracking-widest"
+              className="w-full flex items-center justify-center gap-2 py-4 rounded-xl bg-transparent border border-ink/30 text-ink font-bold hover:bg-ink hover:text-paper transition-all duration-300 font-bebas uppercase text-xs tracking-widest"
             >
               {isSubmittingLogin ? (
                 <>
@@ -550,95 +637,288 @@ export default function Admin() {
         </div>
       ) : (
         <AnimatePresence mode="wait">
-          {/* TAB 1: HERO BANNER */}
+          {/* TAB 1: HERO BANNER WITH LIVE PUBLIC PREVIEW */}
           {activeTab === "banner" && (
+            <motion.div
+              initial={{ opacity: 0, y: 15 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -15 }}
+              className="space-y-8"
+            >
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+                {/* Left 7 Columns: Form Inputs */}
+                <div className="lg:col-span-7 bg-paper border border-ink/10 p-5 md:p-8 rounded-2xl space-y-6">
+                  <h3 className="text-lg font-bebas font-light uppercase tracking-widest text-ink mb-2">
+                    Edit Homepage Hero Banner Settings
+                  </h3>
+
+                  <div className="space-y-4">
+                    <div className="space-y-2">
+                      <label className="text-[10px] uppercase tracking-widest text-ink/60 font-bebas ml-1">
+                        Main Title Header
+                      </label>
+                      <input
+                        type="text"
+                        value={portfolio.homeBanner?.title || ""}
+                        onChange={(e) => handleBannerChange("title", e.target.value)}
+                        className="w-full bg-paper border border-ink/20 rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-ink/50"
+                      />
+                    </div>
+
+                    <div className="space-y-2">
+                      <label className="text-[10px] uppercase tracking-widest text-ink/60 font-bebas ml-1">
+                        Secondary Subtitle
+                      </label>
+                      <input
+                        type="text"
+                        value={portfolio.homeBanner?.subtitle || ""}
+                        onChange={(e) => handleBannerChange("subtitle", e.target.value)}
+                        className="w-full bg-paper border border-ink/20 rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-ink/50"
+                      />
+                    </div>
+
+                    <div className="space-y-2">
+                      <label className="text-[10px] uppercase tracking-widest text-ink/60 font-bebas ml-1">
+                        Roles / Status (Separated by |)
+                      </label>
+                      <input
+                        type="text"
+                        value={portfolio.homeBanner?.roles || ""}
+                        onChange={(e) => handleBannerChange("roles", e.target.value)}
+                        className="w-full bg-paper border border-ink/20 rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-ink/50"
+                      />
+                    </div>
+
+                    <div className="space-y-2">
+                      <label className="text-[10px] uppercase tracking-widest text-ink/60 font-bebas ml-1">
+                        Portrait Image URL
+                      </label>
+                      <input
+                        type="text"
+                        value={portfolio.homeBanner?.imageUrl || ""}
+                        onChange={(e) => handleBannerChange("imageUrl", e.target.value)}
+                        className="w-full bg-paper border border-ink/20 rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-ink/50"
+                      />
+                    </div>
+
+                    <div className="space-y-2">
+                      <label className="text-[10px] uppercase tracking-widest text-ink/60 font-bebas ml-1">
+                        Detailed Description
+                      </label>
+                      <textarea
+                        rows={4}
+                        onKeyDown={handleKeyDownTab}
+                        value={portfolio.homeBanner?.description || ""}
+                        onChange={(e) => handleBannerChange("description", e.target.value)}
+                        className="w-full bg-paper border border-ink/20 rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-ink/50 resize-none font-inter text-sm"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="pt-4">
+                    <button
+                      onClick={handleSaveBanner}
+                      className="flex items-center gap-2 px-8 py-4 bg-ink text-paper rounded-full font-bebas uppercase text-xs tracking-widest hover:bg-ink/90 transition-all duration-300"
+                    >
+                      <Save size={16} />
+                      <span>Save Banner Settings</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Right 5 Columns: Live Public Banner Preview Box */}
+                <div className="lg:col-span-5 border border-ink/20 rounded-2xl p-6 bg-paper/80 space-y-4">
+                  <div className="flex items-center gap-2 pb-2 border-b border-ink/10 text-xs font-bebas uppercase tracking-widest text-ink/70">
+                    <Eye size={16} />
+                    <span>Live Homepage Hero Preview</span>
+                  </div>
+
+                  <div className="p-6 border border-ink/20 rounded-xl bg-paper/50 space-y-4 font-inter text-ink">
+                    <p className="text-sm font-medium">{portfolio.homeBanner?.subtitle || "Hello, I'm"}</p>
+                    <h1 className="text-4xl font-bebas leading-none tracking-tight">
+                      {(portfolio.homeBanner?.title || "ANIRUDH CHITTIMILLA").split(' ').map((word, i) => (
+                        <span key={i} className="block">{word}</span>
+                      ))}
+                    </h1>
+                    <h2 className="text-xs font-bold tracking-widest uppercase opacity-70">
+                      {portfolio.homeBanner?.roles || "DEVELOPER | DESIGNER"}
+                    </h2>
+                    {portfolio.homeBanner?.imageUrl && (
+                      <div className="w-full h-40 overflow-hidden rounded-lg border border-ink/20">
+                        <img src={portfolio.homeBanner.imageUrl} alt="Preview" className="w-full h-full object-cover" />
+                      </div>
+                    )}
+                    <p className="text-xs text-ink/80 leading-relaxed whitespace-pre-line">
+                      {portfolio.homeBanner?.description || "Description preview..."}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </motion.div>
+          )}
+
+          {/* TAB 2: ABOUT PAGE */}
+          {activeTab === "about" && (
             <motion.div
               initial={{ opacity: 0, y: 15 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -15 }}
               className="space-y-8 max-w-4xl"
             >
-              <div className="bg-paper backdrop-blur-md border border-ink/10 p-5 md:p-8 rounded-2xl space-y-6">
+              <div className="bg-paper border border-ink/10 p-5 md:p-8 rounded-2xl space-y-6">
                 <h3 className="text-lg font-bebas font-light uppercase tracking-widest text-ink mb-2">
-                  Edit Homepage Hero Banner Settings
+                  Edit About Page Content
                 </h3>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div className="space-y-2">
                     <label className="text-[10px] uppercase tracking-widest text-ink/60 font-bebas ml-1">
-                      Main Title Header
+                      Section Tagline
                     </label>
                     <input
                       type="text"
-                      value={portfolio.homeBanner?.title || ""}
-                      onChange={(e) => handleBannerChange("title", e.target.value)}
-                      className="w-full bg-paper border border-ink/20 rounded-xl px-4 py-3 text-ink placeholder:text-outline-variant/30 focus:outline-none focus:border-ink/50"
+                      value={portfolio.about?.title || ""}
+                      onChange={(e) => handleAboutChange("title", e.target.value)}
+                      className="w-full bg-paper border border-ink/20 rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-ink/50"
+                      placeholder="e.g. ABOUT ME"
                     />
                   </div>
 
                   <div className="space-y-2">
                     <label className="text-[10px] uppercase tracking-widest text-ink/60 font-bebas ml-1">
-                      Secondary Top Subtitle
+                      Main Heading Statement
                     </label>
                     <input
                       type="text"
-                      value={portfolio.homeBanner?.subtitle || ""}
-                      onChange={(e) => handleBannerChange("subtitle", e.target.value)}
-                      className="w-full bg-paper border border-ink/20 rounded-xl px-4 py-3 text-ink placeholder:text-outline-variant/30 focus:outline-none focus:border-ink/50"
+                      value={portfolio.about?.statement || ""}
+                      onChange={(e) => handleAboutChange("statement", e.target.value)}
+                      className="w-full bg-paper border border-ink/20 rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-ink/50"
+                      placeholder="e.g. PASSIONATE DEVELOPER & PROBLEM SOLVER"
                     />
                   </div>
 
                   <div className="col-span-1 md:col-span-2 space-y-2">
                     <label className="text-[10px] uppercase tracking-widest text-ink/60 font-bebas ml-1">
-                      Creative Status / Roles (Separated by |)
-                    </label>
-                    <input
-                      type="text"
-                      value={portfolio.homeBanner?.roles || ""}
-                      onChange={(e) => handleBannerChange("roles", e.target.value)}
-                      className="w-full bg-paper border border-ink/20 rounded-xl px-4 py-3 text-ink placeholder:text-outline-variant/30 focus:outline-none focus:border-ink/50"
-                    />
-                  </div>
-
-                  <div className="col-span-1 md:col-span-2 space-y-2">
-                    <label className="text-[10px] uppercase tracking-widest text-ink/60 font-bebas ml-1">
-                      Cinematic Portrait Image URL
-                    </label>
-                    <input
-                      type="text"
-                      value={portfolio.homeBanner?.imageUrl || ""}
-                      onChange={(e) => handleBannerChange("imageUrl", e.target.value)}
-                      className="w-full bg-paper border border-ink/20 rounded-xl px-4 py-3 text-ink placeholder:text-outline-variant/30 focus:outline-none focus:border-ink/50"
-                    />
-                  </div>
-
-                  <div className="col-span-1 md:col-span-2 space-y-2">
-                    <label className="text-[10px] uppercase tracking-widest text-ink/60 font-bebas ml-1">
-                      Detailed Pitch Description
+                      About Description (Paragraph)
                     </label>
                     <textarea
                       rows={5}
-                      value={portfolio.homeBanner?.description || ""}
-                      onChange={(e) => handleBannerChange("description", e.target.value)}
-                      className="w-full bg-paper border border-ink/20 rounded-xl px-4 py-3 text-ink placeholder:text-outline-variant/30 focus:outline-none focus:border-ink/50 resize-none"
+                      onKeyDown={handleKeyDownTab}
+                      value={portfolio.about?.description || ""}
+                      onChange={(e) => handleAboutChange("description", e.target.value)}
+                      className="w-full bg-paper border border-ink/20 rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-ink/50 resize-none font-inter text-sm"
+                      placeholder="Describe yourself..."
+                    />
+                  </div>
+
+                  <div className="col-span-1 md:col-span-2 space-y-2">
+                    <label className="text-[10px] uppercase tracking-widest text-ink/60 font-bebas ml-1">
+                      Quote Card Text ("What Drives Me")
+                    </label>
+                    <textarea
+                      rows={3}
+                      onKeyDown={handleKeyDownTab}
+                      value={portfolio.about?.quote || ""}
+                      onChange={(e) => handleAboutChange("quote", e.target.value)}
+                      className="w-full bg-paper border border-ink/20 rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-ink/50 resize-none font-inter text-sm"
+                      placeholder="e.g. Solving real problems through code..."
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <label className="text-[10px] uppercase tracking-widest text-ink/60 font-bebas ml-1">
+                      Date of Birth
+                    </label>
+                    <input
+                      type="text"
+                      value={portfolio.about?.dob || ""}
+                      onChange={(e) => handleAboutChange("dob", e.target.value)}
+                      className="w-full bg-paper border border-ink/20 rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-ink/50"
+                      placeholder="e.g. 9 July, 2006"
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <label className="text-[10px] uppercase tracking-widest text-ink/60 font-bebas ml-1">
+                      Age
+                    </label>
+                    <input
+                      type="text"
+                      value={portfolio.about?.age || ""}
+                      onChange={(e) => handleAboutChange("age", e.target.value)}
+                      className="w-full bg-paper border border-ink/20 rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-ink/50"
+                      placeholder="e.g. 20"
+                    />
+                  </div>
+
+                  <div className="col-span-1 md:col-span-2 space-y-2">
+                    <label className="text-[10px] uppercase tracking-widest text-ink/60 font-bebas ml-1">
+                      Education
+                    </label>
+                    <textarea
+                      rows={2}
+                      onKeyDown={handleKeyDownTab}
+                      value={portfolio.about?.education || ""}
+                      onChange={(e) => handleAboutChange("education", e.target.value)}
+                      className="w-full bg-paper border border-ink/20 rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-ink/50 resize-none font-inter text-sm"
+                      placeholder="e.g. B.Tech CSE (AI & ML) - Sree Datta Institute..."
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <label className="text-[10px] uppercase tracking-widest text-ink/60 font-bebas ml-1">
+                      Location
+                    </label>
+                    <input
+                      type="text"
+                      value={portfolio.about?.location || ""}
+                      onChange={(e) => handleAboutChange("location", e.target.value)}
+                      className="w-full bg-paper border border-ink/20 rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-ink/50"
+                      placeholder="e.g. Telangana, India"
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <label className="text-[10px] uppercase tracking-widest text-ink/60 font-bebas ml-1">
+                      Email Address
+                    </label>
+                    <input
+                      type="text"
+                      value={portfolio.about?.email || ""}
+                      onChange={(e) => handleAboutChange("email", e.target.value)}
+                      className="w-full bg-paper border border-ink/20 rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-ink/50"
+                      placeholder="e.g. chittimillaanirudh@gmail.com"
+                    />
+                  </div>
+
+                  <div className="col-span-1 md:col-span-2 space-y-2">
+                    <label className="text-[10px] uppercase tracking-widest text-ink/60 font-bebas ml-1">
+                      Portrait Image Link (URL)
+                    </label>
+                    <input
+                      type="text"
+                      value={portfolio.about?.imageUrl || ""}
+                      onChange={(e) => handleAboutChange("imageUrl", e.target.value)}
+                      className="w-full bg-paper border border-ink/20 rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-ink/50"
+                      placeholder="https://res.cloudinary..."
                     />
                   </div>
                 </div>
 
                 <div className="pt-4">
                   <button
-                    onClick={handleSaveBanner}
-                    className="flex items-center gap-2 px-8 py-4 bg-transparent rounded-full border border-ink/30 text-ink font-bebas uppercase text-xs tracking-widest hover:border-ink hover:text-ink font-bold hover:shadow-[0_0_15px_-2px_#ff8e7f] transition-all duration-300"
+                    onClick={handleSaveAbout}
+                    className="flex items-center gap-2 px-8 py-4 bg-ink text-paper rounded-full font-bebas uppercase text-xs tracking-widest hover:bg-ink/90 transition-all duration-300"
                   >
                     <Save size={16} />
-                    <span>Save Banner Settings</span>
+                    <span>Save About Content</span>
                   </button>
                 </div>
               </div>
             </motion.div>
           )}
 
-          {/* TAB 2: SKILLS LIST */}
+          {/* TAB 3: SKILLS LIST WITH LIVE PREVIEW & RICH ICON SELECTOR */}
           {activeTab === "skills" && (
             <motion.div
               initial={{ opacity: 0, y: 15 }}
@@ -653,14 +933,14 @@ export default function Admin() {
                 </h3>
                 <button
                   onClick={handleAddSkillInit}
-                  className="flex items-center gap-2 px-6 py-3 rounded-full bg-transparent border border-ink/20 text-ink hover:border-[#c0ee91] hover:shadow-[0_0_15px_-2px_#c0ee91] transition-all duration-300 text-xs uppercase tracking-widest font-bebas"
+                  className="flex items-center gap-2 px-6 py-3 rounded-full bg-ink text-paper transition-all duration-300 text-xs uppercase tracking-widest font-bebas"
                 >
                   <Plus size={16} />
                   <span>Add Skill</span>
                 </button>
               </div>
 
-              {/* Skills Editor Frame */}
+              {/* Skills Editor Frame with Live Demo Preview */}
               {editingSkill && (
                 <motion.div
                   initial={{ opacity: 0, height: 0 }}
@@ -671,102 +951,99 @@ export default function Admin() {
                     <h4 className="text-md font-bebas text-ink font-bold uppercase tracking-widest">
                       {editingSkill.title ? `Edit Skill: ${editingSkill.title}` : "Add New Skill"}
                     </h4>
-                    <span className="text-xs font-mono text-ink/60/60">ID: {editingSkill.id}</span>
+                    <span className="text-xs font-mono opacity-50">ID: {editingSkill.id}</span>
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                    <div className="space-y-2">
-                      <label className="text-[10px] uppercase tracking-widest text-ink/60 font-bebas ml-1">
-                        Skill Title
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="e.g. Docker"
-                        value={editingSkill.title}
-                        onChange={(e) => setEditingSkill({ ...editingSkill, title: e.target.value })}
-                        className="w-full bg-paper border border-ink/20 rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-ink/50"
-                      />
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+                    {/* Left 7 Columns: Form Inputs */}
+                    <div className="lg:col-span-7 space-y-6">
+                      <div className="space-y-2">
+                        <label className="text-[10px] uppercase tracking-widest text-ink/60 font-bebas ml-1">
+                          Skill Title
+                        </label>
+                        <input
+                          type="text"
+                          placeholder="e.g. C++ or FULL STACK"
+                          value={editingSkill.title}
+                          onChange={(e) => setEditingSkill({ ...editingSkill, title: e.target.value })}
+                          className="w-full bg-paper border border-ink/20 rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-ink/50 font-inter"
+                        />
+                      </div>
+
+                      {/* Icon/Symbol Picker Field */}
+                      <div className="space-y-2">
+                        <label className="text-[10px] uppercase tracking-widest text-ink/60 font-bebas ml-1">
+                          Selected Symbol / Icon
+                        </label>
+                        <div className="flex items-center gap-4 p-3 border border-ink/20 rounded-xl bg-paper/50">
+                          <div className="w-12 h-12 border border-ink/20 rounded-lg flex items-center justify-center bg-paper">
+                            <SkillIcon iconName={editingSkill.iconName} size={28} />
+                          </div>
+                          <div className="flex-1">
+                            <div className="text-xs font-bold text-ink">{editingSkill.iconName || "Terminal"}</div>
+                            <div className="text-[10px] text-ink/60">Selected Symbol</div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setShowIconPicker(true)}
+                            className="px-4 py-2 border border-ink text-ink rounded-lg font-bebas text-xs tracking-widest uppercase hover:bg-ink hover:text-paper transition-colors"
+                          >
+                            Choose Symbol...
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="space-y-2">
+                        <label className="text-[10px] uppercase tracking-widest text-ink/60 font-bebas ml-1">
+                          Detailed Skill Description
+                        </label>
+                        <textarea
+                          rows={4}
+                          onKeyDown={handleKeyDownTab}
+                          placeholder="Describe your experience and problem solving with this tech..."
+                          value={editingSkill.desc || editingSkill.description || ""}
+                          onChange={(e) => setEditingSkill({ ...editingSkill, desc: e.target.value, description: e.target.value })}
+                          className="w-full bg-paper border border-ink/20 rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-ink/50 resize-none font-inter text-sm"
+                        />
+                      </div>
                     </div>
 
-                    <div className="space-y-2">
-                      <label className="text-[10px] uppercase tracking-widest text-ink/60 font-bebas ml-1">
-                        Lucide Icon Name
-                      </label>
-                      <select
-                        value={editingSkill.iconName}
-                        onChange={(e) => setEditingSkill({ ...editingSkill, iconName: e.target.value })}
-                        className="w-full bg-paper border border-ink/20 rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-ink/50"
-                      >
-                        <option value="Terminal">Terminal (C/Console)</option>
-                        <option value="Cpu">Cpu (C++/Logic)</option>
-                        <option value="Code2">Code2 (Python/Programming)</option>
-                        <option value="Network">Network (DSA/Graphs)</option>
-                        <option value="Globe">Globe (Web/Internet)</option>
-                        <option value="Sparkles">Sparkles (AI/Prompting)</option>
-                      </select>
-                    </div>
-
-                    <div className="space-y-2">
-                      <label className="text-[10px] uppercase tracking-widest text-ink/60 font-bebas ml-1">
-                        Accent Color Theme
-                      </label>
-                      <select
-                        value={editingSkill.textColor}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          let borderClass = "";
-                          if (val === "text-ink") {
-                            borderClass = "hover:border-ink/20 hover:shadow-[0_20px_40px_rgba(255,142,127,0.05)]";
-                          } else if (val === "text-ink") {
-                            borderClass = "hover:border-ink/20 hover:shadow-[0_20px_40px_rgba(192,238,145,0.05)]";
-                          } else if (val === "text-ink") {
-                            borderClass = "hover:border-tertiary/40 hover:shadow-[0_20px_40px_rgba(243,167,125,0.05)]";
-                          } else if (val === "text-ink") {
-                            borderClass = "hover:border-[#c0ee91]/40 hover:shadow-[0_20px_40px_rgba(192,238,145,0.05)]";
-                          } else {
-                            borderClass = "hover:border-[#ff8e7f]/40 hover:shadow-[0_20px_40px_rgba(255,142,127,0.05)]";
-                          }
-                          setEditingSkill({
-                            ...editingSkill,
-                            textColor: val,
-                            color: borderClass
-                          });
-                        }}
-                        className="w-full bg-paper border border-ink/20 rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-ink/50"
-                      >
-                        <option value="text-ink">Peach Orange (Primary)</option>
-                        <option value="text-ink">Lime Green (Secondary)</option>
-                        <option value="text-ink">Warm Clay (Tertiary)</option>
-                        <option value="text-ink">Neo Green</option>
-                        <option value="text-[#ff8e7f]">Neon Pink</option>
-                      </select>
-                    </div>
-
-                    <div className="col-span-1 md:col-span-3 space-y-2">
-                      <label className="text-[10px] uppercase tracking-widest text-ink/60 font-bebas ml-1">
-                        Detailed Skill Description
-                      </label>
-                      <textarea
-                        rows={3}
-                        placeholder="Describe your experience with this tech..."
-                        value={editingSkill.desc}
-                        onChange={(e) => setEditingSkill({ ...editingSkill, desc: e.target.value })}
-                        className="w-full bg-paper border border-ink/20 rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-ink/50 resize-none"
-                      />
+                    {/* Right 5 Columns: LIVE DEMO PREVIEW BOX */}
+                    <div className="lg:col-span-5 border border-ink/20 rounded-2xl p-6 bg-paper/80 space-y-4">
+                      <div className="flex items-center gap-2 pb-2 border-b border-ink/10 text-xs font-bebas uppercase tracking-widest text-ink/70">
+                        <Eye size={16} />
+                        <span>Live Public Preview</span>
+                      </div>
+                      
+                      <div className="flex flex-col justify-between border border-ink/20 rounded-xl p-6 bg-paper/50 h-64">
+                        <div>
+                          <div className="flex justify-between items-start mb-6">
+                            <div className="text-ink">
+                              <SkillIcon iconName={editingSkill.iconName} size={36} />
+                            </div>
+                          </div>
+                          <h3 className="font-bebas text-2xl tracking-wide text-ink mb-2 uppercase">
+                            {editingSkill.title || "SKILL TITLE"}
+                          </h3>
+                          <p className="font-inter text-xs text-ink/80 leading-relaxed line-clamp-3 whitespace-pre-line">
+                            {editingSkill.desc || editingSkill.description || "Skill description preview will render here in real-time..."}
+                          </p>
+                        </div>
+                      </div>
                     </div>
                   </div>
 
-                  <div className="flex gap-4 pt-2">
+                  <div className="flex gap-4 pt-4 border-t border-ink/10">
                     <button
                       onClick={handleSaveSkill}
-                      className="flex items-center gap-2 px-6 py-3 rounded-full bg-ink/10 border border-ink/30 text-ink font-bold hover:bg-ink hover:text-paper transition-all duration-300 text-xs uppercase tracking-widest font-bebas"
+                      className="flex items-center gap-2 px-6 py-3 rounded-full bg-ink text-paper font-bold hover:bg-ink/90 transition-all duration-300 text-xs uppercase tracking-widest font-bebas"
                     >
                       <Save size={14} />
                       <span>Apply Changes</span>
                     </button>
                     <button
                       onClick={() => setEditingSkill(null)}
-                      className="flex items-center gap-2 px-6 py-3 rounded-full bg-transparent border border-ink/20 text-ink/60 hover:text-paper transition-all duration-300 text-xs uppercase tracking-widest font-bebas"
+                      className="flex items-center gap-2 px-6 py-3 rounded-full bg-transparent border border-ink/20 text-ink/60 hover:text-ink transition-all duration-300 text-xs uppercase tracking-widest font-bebas"
                     >
                       <span>Cancel</span>
                     </button>
@@ -774,54 +1051,148 @@ export default function Admin() {
                 </motion.div>
               )}
 
-              {/* Skills Grid */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                {portfolio.skills.map((skill) => {
-                  const Icon = iconMap[skill.iconName] || Code2;
-                  return (
-                    <div
-                      key={skill.id}
-                      className="p-6 rounded-2xl bg-paper border border-ink/10 flex items-start justify-between gap-4 hover:border-outline-variant/40 transition-colors"
+              {/* Symbol/Icon Gallery Picker Modal */}
+              <AnimatePresence>
+                {showIconPicker && (
+                  <motion.div
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-paper/80 backdrop-blur-md p-4"
+                  >
+                    <motion.div
+                      initial={{ scale: 0.95, opacity: 0 }}
+                      animate={{ scale: 1, opacity: 1 }}
+                      exit={{ scale: 0.95, opacity: 0 }}
+                      className="bg-paper border border-ink/20 p-6 md:p-8 rounded-2xl max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl space-y-6"
                     >
-                      <div className="flex items-start gap-4">
-                        <div className="p-3 rounded-lg bg-paper text-ink">
-                          <Icon size={24} className={skill.textColor} />
+                      <div className="flex justify-between items-center border-b border-ink/10 pb-4">
+                        <div>
+                          <h3 className="text-xl font-bebas uppercase tracking-widest text-ink">Choose Skill Symbol / Icon</h3>
+                          <p className="text-xs text-ink/60 font-inter">Select suitable symbol for web dev, fullstack, coding languages, AI, or tools</p>
                         </div>
-                        <div className="space-y-1">
-                          <h4 className="font-bebas text-lg font-light flex items-center gap-2">
-                            <span>{skill.title}</span>
-                            <span className="text-[10px] font-mono opacity-50 px-2 py-0.5 border border-outline-variant/15 rounded-full">{skill.id}</span>
-                          </h4>
-                          <p className="text-xs text-ink/60 font-light leading-relaxed font-inter max-w-sm">
-                            {skill.desc}
-                          </p>
+                        <button
+                          onClick={() => setShowIconPicker(false)}
+                          className="p-2 rounded-full hover:bg-ink/10 text-ink"
+                        >
+                          <X size={20} />
+                        </button>
+                      </div>
+
+                      {/* Search and Category Bar */}
+                      <div className="space-y-3">
+                        <div className="relative">
+                          <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink/50" />
+                          <input
+                            type="text"
+                            placeholder="Search symbols..."
+                            value={iconSearch}
+                            onChange={(e) => setIconSearch(e.target.value)}
+                            className="w-full bg-paper border border-ink/20 rounded-xl pl-10 pr-4 py-2.5 text-xs font-inter text-ink focus:outline-none focus:border-ink/50"
+                          />
+                        </div>
+
+                        <div className="flex gap-2 overflow-x-auto pb-1 text-xs font-bebas tracking-wider uppercase whitespace-nowrap">
+                          {categories.map(cat => (
+                            <button
+                              key={cat}
+                              onClick={() => setIconCategory(cat)}
+                              className={`px-3 py-1 rounded-full border transition-all ${
+                                iconCategory === cat 
+                                  ? "bg-ink text-paper border-ink font-bold" 
+                                  : "border-ink/20 text-ink/70 hover:border-ink"
+                              }`}
+                            >
+                              {cat}
+                            </button>
+                          ))}
                         </div>
                       </div>
 
-                      <div className="flex gap-2">
+                      {/* Symbols Grid */}
+                      <div className="flex-1 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 p-1">
+                        {filteredIcons.map(item => (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => {
+                              if (editingSkill) {
+                                setEditingSkill({ ...editingSkill, iconName: item.id });
+                              }
+                              setShowIconPicker(false);
+                            }}
+                            className={`p-4 border rounded-xl flex flex-col items-center justify-center gap-2 transition-all hover:scale-105 ${
+                              editingSkill?.iconName === item.id 
+                                ? "border-ink bg-ink/10 font-bold shadow-sm" 
+                                : "border-ink/20 hover:border-ink/50 bg-paper/50"
+                            }`}
+                          >
+                            <SkillIcon iconName={item.id} size={32} />
+                            <span className="text-[10px] font-bebas tracking-widest text-center uppercase text-ink line-clamp-1">
+                              {item.label}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+
+                      <div className="pt-4 border-t border-ink/10 flex justify-end">
                         <button
-                          onClick={() => handleEditSkillInit(skill)}
-                          className="p-2 rounded-full text-ink hover:bg-ink/5 transition-colors"
-                          title="Edit skill"
+                          onClick={() => setShowIconPicker(false)}
+                          className="px-6 py-2 rounded-full border border-ink/20 text-ink text-xs font-bebas tracking-widest uppercase hover:bg-ink/5"
                         >
-                          <Edit3 size={16} />
-                        </button>
-                        <button
-                          onClick={() => handleDeleteSkill(skill.id)}
-                          className="p-2 rounded-full text-ink hover:bg-ink/5 transition-colors"
-                          title="Delete skill"
-                        >
-                          <Trash2 size={16} />
+                          Close
                         </button>
                       </div>
+                    </motion.div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
+              {/* Skills List View */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {portfolio.skills.map((skill) => (
+                  <div
+                    key={skill.id}
+                    className="p-6 rounded-2xl bg-paper border border-ink/10 flex items-start justify-between gap-4 hover:border-ink/30 transition-colors"
+                  >
+                    <div className="flex items-start gap-4">
+                      <div className="p-3 rounded-lg bg-paper border border-ink/20 text-ink">
+                        <SkillIcon iconName={skill.iconName} size={28} />
+                      </div>
+                      <div className="space-y-1">
+                        <h4 className="font-bebas text-lg font-light flex items-center gap-2 uppercase">
+                          <span>{skill.title}</span>
+                          <span className="text-[10px] font-mono opacity-50 px-2 py-0.5 border border-ink/15 rounded-full">{skill.id}</span>
+                        </h4>
+                        <p className="text-xs text-ink/60 font-light leading-relaxed font-inter max-w-sm line-clamp-2 whitespace-pre-line">
+                          {skill.desc || skill.description}
+                        </p>
+                      </div>
                     </div>
-                  );
-                })}
+
+                    <div className="flex gap-2">
+                      <button
+                        onClick={() => handleEditSkillInit(skill)}
+                        className="p-2 rounded-full text-ink hover:bg-ink/5 transition-colors"
+                        title="Edit skill"
+                      >
+                        <Edit3 size={16} />
+                      </button>
+                      <button
+                        onClick={() => handleDeleteSkill(skill.id)}
+                        className="p-2 rounded-full text-ink hover:bg-ink/5 transition-colors"
+                        title="Delete skill"
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    </div>
+                  </div>
+                ))}
               </div>
             </motion.div>
           )}
 
-          {/* TAB 3: PROJECTS LIST */}
+          {/* TAB 4: PROJECTS LIST WITH PREDEFINED TECH SELECTOR & LIVE DEMO PREVIEW */}
           {activeTab === "projects" && (
             <motion.div
               initial={{ opacity: 0, y: 15 }}
@@ -835,14 +1206,14 @@ export default function Admin() {
                 </h3>
                 <button
                   onClick={handleAddProjectInit}
-                  className="flex items-center gap-2 px-6 py-3 rounded-full bg-transparent border border-ink/20 text-ink hover:border-[#c0ee91] hover:shadow-[0_0_15px_-2px_#c0ee91] transition-all duration-300 text-xs uppercase tracking-widest font-bebas"
+                  className="flex items-center gap-2 px-6 py-3 rounded-full bg-ink text-paper transition-all duration-300 text-xs uppercase tracking-widest font-bebas"
                 >
                   <Plus size={16} />
                   <span>Add Project</span>
                 </button>
               </div>
 
-              {/* Editing Project Frame */}
+              {/* Editing Project Frame with Live Public Preview */}
               {editingProject && (
                 <motion.div
                   initial={{ opacity: 0, height: 0 }}
@@ -853,112 +1224,255 @@ export default function Admin() {
                     {editingProject.title ? `Edit Project: ${editingProject.title}` : "Add New Project"}
                   </h4>
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div className="space-y-2">
-                      <label className="text-[10px] uppercase tracking-widest text-ink/60 font-bebas ml-1">
-                        Project Title
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="e.g. Medicine Manager"
-                        value={editingProject.title}
-                        onChange={(e) => setEditingProject({ ...editingProject, title: e.target.value })}
-                        className="w-full bg-paper border border-ink/20 rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-ink/50"
-                      />
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+                    {/* Left 7 Columns: Form Inputs */}
+                    <div className="lg:col-span-7 space-y-6">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                          <label className="text-[10px] uppercase tracking-widest text-ink/60 font-bebas ml-1">
+                            Project Title
+                          </label>
+                          <input
+                            type="text"
+                            placeholder="e.g. LMTU or GLOBAL PRICE"
+                            value={editingProject.title}
+                            onChange={(e) => setEditingProject({ ...editingProject, title: e.target.value })}
+                            className="w-full bg-paper border border-ink/20 rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-ink/50"
+                          />
+                        </div>
+
+                        <div className="space-y-2">
+                          <label className="text-[10px] uppercase tracking-widest text-ink/60 font-bebas ml-1">
+                            Category Tag / Status
+                          </label>
+                          <input
+                            type="text"
+                            placeholder="e.g. Live Project"
+                            value={editingProject.category}
+                            onChange={(e) => setEditingProject({ ...editingProject, category: e.target.value })}
+                            className="w-full bg-paper border border-ink/20 rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-ink/50"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                          <label className="text-[10px] uppercase tracking-widest text-ink/60 font-bebas ml-1">
+                            Subtitle / Tagline
+                          </label>
+                          <input
+                            type="text"
+                            placeholder="e.g. MEDICINE REMINDER SYSTEM"
+                            value={editingProject.subtitle}
+                            onChange={(e) => setEditingProject({ ...editingProject, subtitle: e.target.value })}
+                            className="w-full bg-paper border border-ink/20 rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-ink/50"
+                          />
+                        </div>
+
+                        <div className="space-y-2">
+                          <label className="text-[10px] uppercase tracking-widest text-ink/60 font-bebas ml-1">
+                            Live Application Link (URL)
+                          </label>
+                          <input
+                            type="text"
+                            placeholder="https://lmt-u-app.vercel.app"
+                            value={editingProject.link || editingProject.liveUrl || ""}
+                            onChange={(e) => setEditingProject({ ...editingProject, link: e.target.value, liveUrl: e.target.value })}
+                            className="w-full bg-paper border border-ink/20 rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-ink/50"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="space-y-2">
+                        <label className="text-[10px] uppercase tracking-widest text-ink/60 font-bebas ml-1">
+                          Cover Image Link (URL)
+                        </label>
+                        <input
+                          type="text"
+                          value={editingProject.image || ""}
+                          onChange={(e) => setEditingProject({ ...editingProject, image: e.target.value })}
+                          className="w-full bg-paper border border-ink/20 rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-ink/50"
+                          placeholder="https://images.unsplash.com..."
+                        />
+                      </div>
+
+                      {/* ACTIVE & PREDEFINED TECH STACK BADGES SELECTOR */}
+                      <div className="space-y-3 border border-ink/20 rounded-xl p-4 bg-paper/50">
+                        <div className="space-y-1">
+                          <label className="text-[10px] uppercase tracking-widest text-ink font-bebas block">
+                            Active Project Tech Badges (Click ✕ to delete any tag)
+                          </label>
+                          <div className="flex flex-wrap gap-2 min-h-[36px] items-center p-2 bg-paper border border-ink/10 rounded-lg">
+                            {(editingProject.tags || []).length === 0 ? (
+                              <span className="text-xs text-ink/40 italic">No technology tags added yet.</span>
+                            ) : (
+                              (editingProject.tags || []).map(tag => (
+                                <span
+                                  key={tag}
+                                  className="inline-flex items-center gap-1.5 px-3 py-1 bg-ink text-paper text-xs font-inter font-medium rounded-full shadow-sm"
+                                >
+                                  <span>{tag}</span>
+                                  <button
+                                    type="button"
+                                    onClick={() => removeProjectTag(tag)}
+                                    className="w-4 h-4 rounded-full bg-paper/20 hover:bg-paper/40 flex items-center justify-center text-[10px] text-paper transition-colors font-bold"
+                                    title={`Remove ${tag}`}
+                                  >
+                                    ✕
+                                  </button>
+                                </span>
+                              ))
+                            )}
+                          </div>
+                        </div>
+
+                        {/* PRESET QUICK TOGGLE BADGES */}
+                        <div className="border-t border-ink/10 pt-3">
+                          <label className="text-[9px] uppercase tracking-widest text-ink/60 font-bebas block mb-1.5">
+                            Quick-Add Preset Technologies
+                          </label>
+                          <div className="flex flex-wrap gap-1.5">
+                            {PRESET_TECH_TAGS.map(tech => {
+                              const isSelected = (editingProject.tags || []).includes(tech);
+                              return (
+                                <button
+                                  key={tech}
+                                  type="button"
+                                  onClick={() => toggleProjectTag(tech)}
+                                  className={`px-2.5 py-1 text-[10px] font-bebas tracking-wider uppercase rounded-md border transition-all ${
+                                    isSelected 
+                                      ? "bg-ink text-paper border-ink font-bold" 
+                                      : "border-ink/20 text-ink/70 hover:border-ink"
+                                  }`}
+                                >
+                                  {isSelected ? `✓ ${tech}` : `+ ${tech}`}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        {/* Custom Tag Input */}
+                        <div className="flex gap-2 pt-3 border-t border-ink/10">
+                          <input
+                            type="text"
+                            placeholder="Type custom tech tag (e.g. Antigravity, Socket.io)..."
+                            value={customTagInput}
+                            onChange={(e) => setCustomTagInput(e.target.value)}
+                            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addCustomProjectTag(); } }}
+                            className="flex-1 bg-paper border border-ink/20 rounded-lg px-3 py-1.5 text-xs text-ink focus:outline-none focus:border-ink/50 font-inter"
+                          />
+                          <button
+                            type="button"
+                            onClick={addCustomProjectTag}
+                            className="px-4 py-1.5 bg-ink text-paper rounded-lg text-xs font-bebas tracking-widest uppercase hover:bg-ink/90 transition-colors"
+                          >
+                            Add Tag
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="space-y-2">
+                        <label className="text-[10px] uppercase tracking-widest text-ink/60 font-bebas ml-1">
+                          Key Feature Points (One per line)
+                        </label>
+                        <textarea
+                          rows={4}
+                          onKeyDown={handleKeyDownTab}
+                          placeholder="Multi-profile support&#10;Smart reminders & notifications&#10;AI report analysis"
+                          value={editingProject.pointsText !== undefined ? editingProject.pointsText : (Array.isArray(editingProject.points) ? editingProject.points.join("\n") : "")}
+                          onChange={(e) => setEditingProject({ ...editingProject, pointsText: e.target.value })}
+                          className="w-full bg-paper border border-ink/20 rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-ink/50 resize-y font-inter text-sm"
+                        />
+                      </div>
+
+                      <div className="space-y-2">
+                        <label className="text-[10px] uppercase tracking-widest text-ink/60 font-bebas ml-1">
+                          Project Pitch Description
+                        </label>
+                        <textarea
+                          rows={4}
+                          onKeyDown={handleKeyDownTab}
+                          placeholder="Describe the problem solved and technical features..."
+                          value={editingProject.desc || editingProject.description || ""}
+                          onChange={(e) => setEditingProject({ ...editingProject, desc: e.target.value, description: e.target.value })}
+                          className="w-full bg-paper border border-ink/20 rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-ink/50 resize-y font-inter text-sm"
+                        />
+                      </div>
                     </div>
 
-                    <div className="space-y-2">
-                      <label className="text-[10px] uppercase tracking-widest text-ink/60 font-bebas ml-1">
-                        Category Tag / Status
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="e.g. Live Project"
-                        value={editingProject.category}
-                        onChange={(e) => setEditingProject({ ...editingProject, category: e.target.value })}
-                        className="w-full bg-paper border border-ink/20 rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-ink/50"
-                      />
-                    </div>
+                    {/* Right 5 Columns: LIVE DEMO PREVIEW BOX WITH TAG REMOVE BUTTONS */}
+                    <div className="lg:col-span-5 border border-ink/20 rounded-2xl p-6 bg-paper/80 space-y-4">
+                      <div className="flex items-center gap-2 pb-2 border-b border-ink/10 text-xs font-bebas uppercase tracking-widest text-ink/70">
+                        <Eye size={16} />
+                        <span>Live Public Project Preview</span>
+                      </div>
 
-                    <div className="space-y-2">
-                      <label className="text-[10px] uppercase tracking-widest text-ink/60 font-bebas ml-1">
-                        Slogan / Subtitle
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="e.g. Let Me Tell You"
-                        value={editingProject.subtitle}
-                        onChange={(e) => setEditingProject({ ...editingProject, subtitle: e.target.value })}
-                        className="w-full bg-paper border border-ink/20 rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-ink/50"
-                      />
-                    </div>
+                      <div className="group border border-ink/20 rounded-xl p-6 bg-paper/50 relative flex flex-col h-full overflow-hidden">
+                        <div className="flex items-center gap-4 mb-4 border-b border-ink/20 pb-4">
+                          <div className="w-12 h-12 border border-ink/20 rounded-xl flex items-center justify-center bg-paper overflow-hidden shrink-0">
+                            {editingProject.image ? (
+                              <img src={editingProject.image} alt="Preview" className="w-full h-full object-cover" />
+                            ) : (
+                              <Laptop size={24} strokeWidth={1.5} />
+                            )}
+                          </div>
+                          <div>
+                            <h3 className="font-bebas text-2xl tracking-wide text-ink">{editingProject.title || "PROJECT TITLE"}</h3>
+                            <p className="font-inter text-[10px] font-bold tracking-widest uppercase text-ink/70">
+                              {editingProject.subtitle || editingProject.category || "Live Project"}
+                            </p>
+                          </div>
+                        </div>
 
-                    <div className="space-y-2">
-                      <label className="text-[10px] uppercase tracking-widest text-ink/60 font-bebas ml-1">
-                        Live Application Link (URL)
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="https://example.com"
-                        value={editingProject.link}
-                        onChange={(e) => setEditingProject({ ...editingProject, link: e.target.value })}
-                        className="w-full bg-paper border border-ink/20 rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-ink/50"
-                      />
-                    </div>
+                        <p className="font-inter text-xs text-ink/80 leading-relaxed mb-4 whitespace-pre-line">
+                          {editingProject.desc || editingProject.description || "Project pitch description preview..."}
+                        </p>
 
-                    <div className="col-span-1 md:col-span-2 space-y-2">
-                      <label className="text-[10px] uppercase tracking-widest text-ink/60 font-bebas ml-1">
-                        Cover Image Link (URL)
-                      </label>
-                      <input
-                        type="text"
-                        value={editingProject.image}
-                        onChange={(e) => setEditingProject({ ...editingProject, image: e.target.value })}
-                        className="w-full bg-paper border border-ink/20 rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-ink/50"
-                      />
-                    </div>
+                        {((editingProject.pointsText !== undefined ? editingProject.pointsText.split("\n").filter(Boolean) : editingProject.points) || []).length > 0 && (
+                          <ul className="space-y-1.5 mb-4">
+                            {((editingProject.pointsText !== undefined ? editingProject.pointsText.split("\n").filter(Boolean) : editingProject.points) || []).map((pt, i) => (
+                              <li key={i} className="flex items-start gap-2 font-inter text-xs text-ink/90">
+                                <span className="text-ink/50">→</span>
+                                {pt}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
 
-                    <div className="col-span-1 md:col-span-2 space-y-2">
-                      <label className="text-[10px] uppercase tracking-widest text-ink/60 font-bebas ml-1">
-                        Technical Tags (Comma Separated)
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="React, Tailwind, Node.js"
-                        value={editingProject.tags.join(", ")}
-                        onChange={(e) => {
-                          const tagList = e.target.value.split(",").map(t => t.trim()).filter(Boolean);
-                          setEditingProject({ ...editingProject, tags: tagList });
-                        }}
-                        className="w-full bg-paper border border-ink/20 rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-ink/50"
-                      />
-                    </div>
-
-                    <div className="col-span-1 md:col-span-2 space-y-2">
-                      <label className="text-[10px] uppercase tracking-widest text-ink/60 font-bebas ml-1">
-                        Project Pitch Description
-                      </label>
-                      <textarea
-                        rows={4}
-                        placeholder="Write dynamic pitch text describing technical hurdles and execution..."
-                        value={editingProject.desc}
-                        onChange={(e) => setEditingProject({ ...editingProject, desc: e.target.value })}
-                        className="w-full bg-paper border border-ink/20 rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-ink/50 resize-none"
-                      />
+                        <div className="flex flex-wrap gap-1.5 mt-auto">
+                          {(editingProject.tags || []).map((tech, i) => (
+                            <span 
+                              key={i} 
+                              className="inline-flex items-center gap-1 px-2.5 py-1 border border-ink/30 text-ink text-[10px] font-inter font-bold uppercase tracking-wider rounded bg-paper/30"
+                            >
+                              <span>{tech}</span>
+                              <button
+                                type="button"
+                                onClick={() => removeProjectTag(tech)}
+                                className="text-[10px] hover:text-red-600 font-bold ml-1"
+                                title="Remove Tag"
+                              >
+                                ✕
+                              </button>
+                            </span>
+                          ))}
+                        </div>
+                      </div>
                     </div>
                   </div>
 
-                  <div className="flex gap-4 pt-2">
+                  <div className="flex gap-4 pt-4 border-t border-ink/10">
                     <button
                       onClick={handleSaveProject}
-                      className="flex items-center gap-2 px-6 py-3 rounded-full bg-ink/10 border border-ink/30 text-ink font-bold hover:bg-ink hover:text-paper transition-all duration-300 text-xs uppercase tracking-widest font-bebas"
+                      className="flex items-center gap-2 px-6 py-3 rounded-full bg-ink text-paper font-bold hover:bg-ink/90 transition-all duration-300 text-xs uppercase tracking-widest font-bebas"
                     >
                       <Save size={14} />
                       <span>Save Project</span>
                     </button>
                     <button
                       onClick={() => setEditingProject(null)}
-                      className="flex items-center gap-2 px-6 py-3 rounded-full bg-transparent border border-ink/20 text-ink/60 hover:text-paper transition-all duration-300 text-xs uppercase tracking-widest font-bebas"
+                      className="flex items-center gap-2 px-6 py-3 rounded-full bg-transparent border border-ink/20 text-ink/60 hover:text-ink transition-all duration-300 text-xs uppercase tracking-widest font-bebas"
                     >
                       <span>Cancel</span>
                     </button>
@@ -975,9 +1489,9 @@ export default function Admin() {
                   >
                     <div className="flex flex-col md:flex-row items-start md:items-center gap-6">
                       <img
-                        src={project.image}
+                        src={project.image || "https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?w=800&q=80"}
                         alt={project.title}
-                        className="w-32 h-20 rounded-lg object-cover bg-paper"
+                        className="w-32 h-20 rounded-lg object-cover bg-paper border border-ink/10"
                       />
                       <div className="space-y-1">
                         <span className="text-[10px] font-bebas uppercase tracking-widest text-ink font-bold">
@@ -989,8 +1503,8 @@ export default function Admin() {
                         <p className="text-xs text-ink/60 font-inter tracking-wider uppercase">
                           {project.subtitle}
                         </p>
-                        <p className="text-xs text-ink/60 font-light line-clamp-2 max-w-xl font-inter">
-                          {project.desc}
+                        <p className="text-xs text-ink/60 font-light line-clamp-2 max-w-xl font-inter whitespace-pre-line">
+                          {project.desc || project.description}
                         </p>
                       </div>
                     </div>
@@ -998,14 +1512,14 @@ export default function Admin() {
                     <div className="flex md:flex-col justify-end gap-3 self-center">
                       <button
                         onClick={() => handleEditProjectInit(project)}
-                        className="flex items-center gap-2 px-4 py-2 rounded-lg bg-paper border border-ink/20 text-ink hover:text-paper hover:border-[#c0ee91] text-xs font-bebas tracking-widest uppercase transition-colors"
+                        className="flex items-center gap-2 px-4 py-2 rounded-lg bg-paper border border-ink/20 text-ink hover:bg-ink hover:text-paper text-xs font-bebas tracking-widest uppercase transition-colors"
                       >
                         <Edit3 size={14} />
                         <span>Edit</span>
                       </button>
                       <button
                         onClick={() => handleDeleteProject(project.id || project.title)}
-                        className="flex items-center gap-2 px-4 py-2 rounded-lg bg-paper border border-ink/20 text-ink hover:text-paper hover:border-[#ff8e7f] text-xs font-bebas tracking-widest uppercase transition-colors"
+                        className="flex items-center gap-2 px-4 py-2 rounded-lg bg-paper border border-ink/20 text-ink hover:bg-ink hover:text-paper text-xs font-bebas tracking-widest uppercase transition-colors"
                       >
                         <Trash2 size={14} />
                         <span>Delete</span>
@@ -1013,105 +1527,6 @@ export default function Admin() {
                     </div>
                   </div>
                 ))}
-              </div>
-            </motion.div>
-          )}
-
-          {/* TAB 4: ABOUT PAGE */}
-          {activeTab === "about" && (
-            <motion.div
-              initial={{ opacity: 0, y: 15 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -15 }}
-              className="space-y-8 max-w-4xl"
-            >
-              <div className="bg-paper backdrop-blur-md border border-ink/10 p-5 md:p-8 rounded-2xl space-y-6">
-                <h3 className="text-lg font-bebas font-light uppercase tracking-widest text-ink mb-2">
-                  Edit About Page Content
-                </h3>
-
-                <div className="space-y-2">
-                  <label className="text-[10px] uppercase tracking-widest text-ink/60 font-bebas ml-1">
-                    Main Title
-                  </label>
-                  <input
-                    type="text"
-                    value={portfolio.about?.title || ""}
-                    onChange={(e) => handleAboutChange("title", e.target.value)}
-                    className="w-full bg-paper border border-ink/20 rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-ink/50"
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <label className="text-[10px] uppercase tracking-widest text-ink/60 font-bebas ml-1">
-                    About Description (Paragraphs)
-                  </label>
-                  <textarea
-                    rows={6}
-                    value={portfolio.about?.description || ""}
-                    onChange={(e) => handleAboutChange("description", e.target.value)}
-                    className="w-full bg-paper border border-ink/20 rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-ink/50 resize-none"
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <label className="text-[10px] uppercase tracking-widest text-ink/60 font-bebas ml-1">
-                    Mission Statement
-                  </label>
-                  <textarea
-                    rows={3}
-                    value={portfolio.about?.mission || ""}
-                    onChange={(e) => handleAboutChange("mission", e.target.value)}
-                    className="w-full bg-paper border border-ink/20 rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-ink/50 resize-none"
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <label className="text-[10px] uppercase tracking-widest text-ink/60 font-bebas ml-1">
-                    About Page Image URL
-                  </label>
-                  <input
-                    type="text"
-                    value={portfolio.about?.imageUrl || ""}
-                    onChange={(e) => handleAboutChange("imageUrl", e.target.value)}
-                    className="w-full bg-paper border border-ink/20 rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-ink/50"
-                  />
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div className="space-y-2">
-                    <label className="text-[10px] uppercase tracking-widest text-ink/60 font-bebas ml-1">
-                      Current Location
-                    </label>
-                    <input
-                      type="text"
-                      value={portfolio.about?.locationCurrent || ""}
-                      onChange={(e) => handleAboutChange("locationCurrent", e.target.value)}
-                      className="w-full bg-paper border border-ink/20 rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-ink/50"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <label className="text-[10px] uppercase tracking-widest text-ink/60 font-bebas ml-1">
-                      Native Place
-                    </label>
-                    <input
-                      type="text"
-                      value={portfolio.about?.locationNative || ""}
-                      onChange={(e) => handleAboutChange("locationNative", e.target.value)}
-                      className="w-full bg-paper border border-ink/20 rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-ink/50"
-                    />
-                  </div>
-                </div>
-
-                <div className="pt-4">
-                  <button
-                    onClick={handleSaveAbout}
-                    className="flex items-center gap-2 px-8 py-4 bg-transparent rounded-full border border-ink/30 text-ink font-bebas uppercase text-xs tracking-widest hover:border-ink hover:text-ink font-bold hover:shadow-[0_0_15px_-2px_#ff8e7f] transition-all duration-300"
-                  >
-                    <Save size={16} />
-                    <span>Save About Content</span>
-                  </button>
-                </div>
               </div>
             </motion.div>
           )}
@@ -1130,7 +1545,7 @@ export default function Admin() {
                 </h3>
                 <button
                   onClick={handleAddExperienceInit}
-                  className="flex items-center gap-2 px-6 py-3 rounded-full bg-transparent border border-ink/20 text-ink hover:border-[#c0ee91] hover:shadow-[0_0_15px_-2px_#c0ee91] transition-all duration-300 text-xs uppercase tracking-widest font-bebas"
+                  className="flex items-center gap-2 px-6 py-3 rounded-full bg-ink text-paper transition-all duration-300 text-xs uppercase tracking-widest font-bebas"
                 >
                   <Plus size={16} />
                   <span>Add Experience</span>
@@ -1155,7 +1570,7 @@ export default function Admin() {
                       </label>
                       <input
                         type="text"
-                        placeholder="e.g. Frontend Developer"
+                        placeholder="e.g. Fullstack Developer Intern"
                         value={editingExperience.role}
                         onChange={(e) => setEditingExperience({ ...editingExperience, role: e.target.value })}
                         className="w-full bg-paper border border-ink/20 rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-ink/50"
@@ -1167,7 +1582,7 @@ export default function Admin() {
                       </label>
                       <input
                         type="text"
-                        placeholder="e.g. Google"
+                        placeholder="e.g. Tech Company"
                         value={editingExperience.company}
                         onChange={(e) => setEditingExperience({ ...editingExperience, company: e.target.value })}
                         className="w-full bg-paper border border-ink/20 rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-ink/50"
@@ -1191,10 +1606,11 @@ export default function Admin() {
                       </label>
                       <textarea
                         rows={4}
+                        onKeyDown={handleKeyDownTab}
                         placeholder="Describe your responsibilities and achievements..."
                         value={editingExperience.description}
                         onChange={(e) => setEditingExperience({ ...editingExperience, description: e.target.value })}
-                        className="w-full bg-paper border border-ink/20 rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-ink/50 resize-none"
+                        className="w-full bg-paper border border-ink/20 rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-ink/50 resize-y font-inter text-sm"
                       />
                     </div>
                   </div>
@@ -1202,14 +1618,14 @@ export default function Admin() {
                   <div className="flex gap-4 pt-2">
                     <button
                       onClick={handleSaveExperience}
-                      className="flex items-center gap-2 px-6 py-3 rounded-full bg-ink/10 border border-ink/30 text-ink font-bold hover:bg-ink hover:text-paper transition-all duration-300 text-xs uppercase tracking-widest font-bebas"
+                      className="flex items-center gap-2 px-6 py-3 rounded-full bg-ink text-paper font-bold hover:bg-ink/90 transition-all duration-300 text-xs uppercase tracking-widest font-bebas"
                     >
                       <Save size={14} />
                       <span>Save Experience</span>
                     </button>
                     <button
                       onClick={() => setEditingExperience(null)}
-                      className="flex items-center gap-2 px-6 py-3 rounded-full bg-transparent border border-ink/20 text-ink/60 hover:text-paper transition-all duration-300 text-xs uppercase tracking-widest font-bebas"
+                      className="flex items-center gap-2 px-6 py-3 rounded-full bg-transparent border border-ink/20 text-ink/60 hover:text-ink transition-all duration-300 text-xs uppercase tracking-widest font-bebas"
                     >
                       <span>Cancel</span>
                     </button>
@@ -1229,21 +1645,21 @@ export default function Admin() {
                       <p className="text-xs text-ink/60 font-inter tracking-wider uppercase">
                         {exp.company} • {exp.duration}
                       </p>
-                      <p className="text-xs text-ink/60 font-light line-clamp-2 max-w-xl font-inter">
+                      <p className="text-xs text-ink/60 font-light line-clamp-2 max-w-xl font-inter whitespace-pre-line">
                         {exp.description}
                       </p>
                     </div>
                     <div className="flex md:flex-col justify-end gap-3 self-center shrink-0">
                       <button
                         onClick={() => handleEditExperienceInit(exp)}
-                        className="flex items-center gap-2 px-4 py-2 rounded-lg bg-paper border border-ink/20 text-ink hover:text-paper hover:border-[#c0ee91] text-xs font-bebas tracking-widest uppercase transition-colors"
+                        className="flex items-center gap-2 px-4 py-2 rounded-lg bg-paper border border-ink/20 text-ink hover:bg-ink hover:text-paper text-xs font-bebas tracking-widest uppercase transition-colors"
                       >
                         <Edit3 size={14} />
                         <span>Edit</span>
                       </button>
                       <button
                         onClick={() => handleDeleteExperience(exp.id)}
-                        className="flex items-center gap-2 px-4 py-2 rounded-lg bg-paper border border-ink/20 text-ink hover:text-paper hover:border-[#ff8e7f] text-xs font-bebas tracking-widest uppercase transition-colors"
+                        className="flex items-center gap-2 px-4 py-2 rounded-lg bg-paper border border-ink/20 text-ink hover:bg-ink hover:text-paper text-xs font-bebas tracking-widest uppercase transition-colors"
                       >
                         <Trash2 size={14} />
                         <span>Delete</span>
@@ -1270,18 +1686,21 @@ export default function Admin() {
                 {(portfolio.contactMessages || []).slice().reverse().map((msg, idx) => (
                   <div
                     key={idx}
-                    className="p-6 rounded-2xl bg-paper border border-ink/10 hover:border-ink/30 transition-colors"
+                    className="p-6 rounded-2xl bg-paper border border-ink/10 hover:border-ink/30 transition-colors space-y-3"
                   >
-                    <div className="flex justify-between items-start mb-4">
+                    <div className="flex justify-between items-start">
                       <div>
-                        <h4 className="font-bebas text-lg font-medium text-ink">{msg.name}</h4>
+                        <span className="text-[10px] font-bebas uppercase tracking-widest text-ink/60 font-bold block mb-1">
+                          SUBJECT: {msg.subject || "Portfolio Inquiry"}
+                        </span>
+                        <h4 className="font-bebas text-xl font-medium text-ink">{msg.name}</h4>
                         <a href={`mailto:${msg.email}`} className="text-sm text-ink hover:underline font-inter">{msg.email}</a>
                       </div>
                       <span className="text-[10px] text-ink/60 font-mono">
                         {new Date(msg.date).toLocaleString()}
                       </span>
                     </div>
-                    <p className="text-ink/60 font-light whitespace-pre-wrap font-inter text-sm bg-paper p-4 rounded-xl">
+                    <p className="text-ink/70 font-light whitespace-pre-wrap font-inter text-sm bg-paper p-4 rounded-xl border border-ink/10">
                       {msg.message}
                     </p>
                   </div>
@@ -1302,31 +1721,31 @@ export default function Admin() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-paper text-ink/60 backdrop-blur-sm p-4"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-paper/80 backdrop-blur-sm p-4 text-ink"
           >
             <motion.div
               initial={{ scale: 0.95, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.95, opacity: 0 }}
-              className="bg-paper border border-ink/20 p-5 md:p-8 rounded-2xl max-w-sm w-full shadow-2xl shadow-primary/10"
+              className="bg-paper border border-ink/20 p-5 md:p-8 rounded-2xl max-w-sm w-full shadow-2xl"
             >
               <div className="flex items-center gap-4 mb-6 text-ink">
                 <AlertCircle size={32} />
                 <h3 className="text-xl font-bebas uppercase tracking-widest">Confirm Deletion</h3>
               </div>
-              <p className="text-ink/60 font-inter mb-8">
+              <p className="text-ink/70 font-inter mb-8 text-sm">
                 Are you sure you want to delete {confirmDelete.name}? This action cannot be undone.
               </p>
               <div className="flex gap-4 justify-end">
                 <button
                   onClick={() => setConfirmDelete(null)}
-                  className="px-6 py-2 rounded-full border border-ink/20 text-ink/60 hover:text-paper transition-colors text-xs font-bebas uppercase tracking-widest"
+                  className="px-6 py-2 rounded-full border border-ink/20 text-ink hover:bg-ink/5 transition-colors text-xs font-bebas uppercase tracking-widest"
                 >
                   Cancel
                 </button>
                 <button
                   onClick={confirmDeleteAction}
-                  className="px-6 py-2 rounded-full bg-ink/5 text-ink border border-ink/20 hover:bg-primary hover:text-paper transition-colors text-xs font-bebas uppercase tracking-widest"
+                  className="px-6 py-2 rounded-full bg-ink text-paper hover:bg-ink/90 transition-colors text-xs font-bebas uppercase tracking-widest font-bold"
                 >
                   Delete
                 </button>

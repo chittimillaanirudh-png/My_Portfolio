@@ -3,15 +3,9 @@
     "title": "ANIRUDH CHITTIMILLA",
     "subtitle": "Building Digital Experiences",
     "roles": "B.Tech Student | Developer | Problem Solver",
-    "description": "Passionate developer focused on building modern, efficient, and scalable digital solutions. I enjoy transforming ideas into real-world applications through clean code, creative design, and continuous learning.",
+    "description": "Passionate developer focused on building modern, efficient, and scalable digital solutions. I enjoy transforming ideas into real-world applications through clean code, creative design, and continuous learning. ",
     "imageUrl": "https://res.cloudinary.com/dqsl62kr9/image/upload/v1784382887/portfolio_zy6lxy.png"
   },
-  "about": {
-    "title": "About Me",
-    "description": "I am a dedicated and passionate B.Tech student with a strong interest in software development and problem-solving. I enjoy building efficient, scalable, and user-friendly applications that solve real-world challenges.\n",
-    "mission": "\"To leverage my technical skills and creativity to build impactful software solutions while continuously learning and growing in the field of technology.\""
-  },
-  "_id": "6a5622d2a7d3f6891351e99f",
   "skills": [
     {
       "id": "01",
@@ -70,39 +64,71 @@
   ],
   "projects": [
     {
+      "id": "1785071522594",
       "title": "LMT.U",
       "subtitle": "Let Me Tell You",
       "category": "Live Project",
       "desc": "A modern medicine management and family health tracking platform. In the spirit of complete transparency, this entire application was built, architected, and deployed using advanced AI orchestration. It showcases my ability to leverage prompt engineering, system design, and AI tools (Gemini, ChatGPT, and Claude) to bring a full-stack concept to life without traditional manual coding.",
-      "image": "https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?w=800&q=80",
+      "image": "https://res.cloudinary.com/dqsl62kr9/image/upload/v1785076692/2_m8w1xh.png",
       "tags": [
         "AI-Driven Development",
         "Prompt Engineering",
         "Gemini",
         "ChatGPT",
         "Claude",
-        "Vercel"
+        "React"
+      ],
+      "points": [
+        "Multi-profile support",
+        "Smart reminders & notifications",
+        "Medicine tracking & history",
+        "AI report analysis & insights"
       ],
       "link": "https://lmt-u-app.vercel.app",
-      "_id": "6a5622d2a7d3f6891351e9a6"
+      "_id": "6a5622d2a7d3f6891351e9a6",
+      "description": "A modern medicine management and family health tracking platform. In the spirit of complete transparency, this entire application was built, architected, and deployed using advanced AI orchestration. It showcases my ability to leverage prompt engineering, system design, and AI tools (Gemini, ChatGPT, and Claude) to bring a full-stack concept to life without traditional manual coding."
     },
     {
       "id": "1784213863032",
       "title": "GP",
       "subtitle": "Global Price ",
       "category": "Live Project",
-      "desc": "esdf",
-      "image": "https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?w=800&q=80",
+      "desc": "Global Price (GP) is a platform that standardizes product value across different countries by analyzing market trends, currency variations, and regional factors.",
+      "image": "https://res.cloudinary.com/dqsl62kr9/image/upload/v1785076692/3_aoxzk7.png",
       "tags": [
-        "ee"
+        "React.nodejs"
       ],
-      "link": "",
-      "_id": "6a58f167f93d43ca98694477"
+      "points": [
+        "Global price comparison",
+        "Real-time market analysis",
+        "Currency & region adjustments",
+        "Data-driven pricing insights"
+      ],
+      "link": "https://global-price-gp.vercel.app",
+      "_id": "6a58f167f93d43ca98694477",
+      "liveUrl": "https://global-price-gp.vercel.app",
+      "description": "Global Price (GP) is a platform that standardizes product value across different countries by analyzing market trends, currency variations, and regional factors."
     }
   ],
-  "createdAt": "2026-07-14T11:51:46.273Z",
-  "updatedAt": "2026-07-16T15:06:55.143Z",
-  "__v": 2,
+  "about": {
+    "title": "About Me",
+    "statement": "",
+    "description": "I am a dedicated and passionate B.Tech student with a strong interest in software development and problem-solving. I enjoy building efficient, scalable, and user-friendly applications that solve real-world challenges.\n",
+    "quote": "",
+    "dob": "",
+    "age": "",
+    "education": "",
+    "location": "",
+    "email": "",
+    "imageUrl": "",
+    "mission": "\"To leverage my technical skills and creativity to build impactful software solutions while continuously learning and growing in the field of technology.\"",
+    "locationCurrent": "",
+    "locationNative": ""
+  },
+  "experience": [],
   "contactMessages": [],
-  "experience": []
+  "_id": "6a5622d2a7d3f6891351e99f",
+  "createdAt": "2026-07-14T11:51:46.273Z",
+  "updatedAt": "2026-07-14T11:51:46.273Z",
+  "__v": 0
 }

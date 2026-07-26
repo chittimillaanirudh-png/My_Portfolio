@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { AnimatePresence } from "framer-motion";
 
@@ -18,16 +18,29 @@ import Contact from "./pages/Contact";
 import Admin from "./pages/Admin";
 import Experience from "./pages/Experience";
 
+// Scroll to top automatically on route changes
+function ScrollToTop() {
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
+
+  return null;
+}
+
 function AppLayout() {
   const location = useLocation();
-  const isHomePage = location.pathname === "/";
 
   return (
     <div id="page-content" className="relative min-h-screen flex flex-col bg-paper overflow-x-hidden">
-      {/* Paper Texture and Dust Background */}
+      {/* Scroll Restoration */}
+      <ScrollToTop />
+
+      {/* Paper Texture Background */}
       <PaperTexture />
       
-      {/* Custom DOM Cursor (kept from original) */}
+      {/* Custom DOM Cursor */}
       <CustomCursor />
       
       {/* Persistent Standard Header Nav */}

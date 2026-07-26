@@ -71,63 +71,15 @@ const JWT_SECRET = process.env.JWT_SECRET || "anirudh-portfolio-fallback-secret-
 
 const PORTFOLIO_FILE_PATH = path.join(__dirname, "data/portfolio.json");
 
-// Define Mongoose Schema for Portfolio
+// Define Mongoose Schema for Portfolio with flexible Mixed types
 const PortfolioSchema = new mongoose.Schema({
-  homeBanner: {
-    title: String,
-    subtitle: String,
-    roles: String,
-    description: String,
-    imageUrl: String
-  },
-  skills: [
-    {
-      id: String,
-      title: String,
-      desc: String,
-      iconName: String,
-      color: String,
-      textColor: String
-    }
-  ],
-  projects: [
-    {
-      id: String,
-      title: String,
-      subtitle: String,
-      category: String,
-      desc: String,
-      image: String,
-      tags: [String],
-      link: String
-    }
-  ],
-  about: {
-    title: String,
-    description: String,
-    mission: String,
-    locationCurrent: String,
-    locationNative: String
-  },
-  experience: [
-    {
-      id: String,
-      role: String,
-      company: String,
-      duration: String,
-      description: String
-    }
-  ],
-  contactMessages: [
-    {
-      id: String,
-      name: String,
-      email: String,
-      message: String,
-      date: { type: Date, default: Date.now }
-    }
-  ]
-}, { timestamps: true, collection: "portfolio" });
+  homeBanner: { type: mongoose.Schema.Types.Mixed, default: {} },
+  skills: [mongoose.Schema.Types.Mixed],
+  projects: [mongoose.Schema.Types.Mixed],
+  about: { type: mongoose.Schema.Types.Mixed, default: {} },
+  experience: [mongoose.Schema.Types.Mixed],
+  contactMessages: [mongoose.Schema.Types.Mixed]
+}, { timestamps: true, collection: "portfolio", strict: false });
 
 const Portfolio = mongoose.models.Portfolio || mongoose.model("Portfolio", PortfolioSchema);
 
@@ -195,15 +147,19 @@ function writeLocalPortfolioData(data) {
 async function getPortfolioData() {
   if (mongoose.connection.readyState === 1) {
     try {
-      const doc = await Portfolio.findOne();
+      const doc = await Portfolio.findOne().lean();
       if (doc) {
         return doc;
       } else {
         // If the database has no documents, seed it with the contents from local file
         const localData = getLocalPortfolioData();
         console.log("MongoDB is empty. Seeding with local portfolio data...");
-        const seeded = await Portfolio.create(localData);
-        return seeded;
+        if (mongoose.connection.db) {
+          await mongoose.connection.db.collection("portfolio").insertOne({ ...localData });
+        } else {
+          await Portfolio.create(localData);
+        }
+        return localData;
       }
     } catch (err) {
       console.error("Error reading portfolio data from MongoDB, falling back:", err);
@@ -214,18 +170,35 @@ async function getPortfolioData() {
 
 // Helper to save portfolio data (MongoDB with local file system fallback)
 async function savePortfolioData(newData) {
+  const cleanData = { ...newData };
+  delete cleanData._id;
+  delete cleanData.__v;
+  delete cleanData.createdAt;
+  delete cleanData.updatedAt;
+
   if (mongoose.connection.readyState === 1) {
     try {
-      // Completely replace the existing portfolio data to prevent array bloat/stale data accumulation
-      await Portfolio.deleteMany({});
-      await Portfolio.create(newData);
+      if (mongoose.connection.db) {
+        const collection = mongoose.connection.db.collection("portfolio");
+        await collection.deleteMany({});
+        await collection.insertOne(cleanData);
+      } else {
+        await Portfolio.deleteMany({});
+        await Portfolio.create(cleanData);
+      }
     } catch (err) {
       console.error("Error saving portfolio data to MongoDB:", err);
-      throw err;
+      try {
+        await Portfolio.deleteMany({});
+        await Portfolio.create(cleanData);
+      } catch (innerErr) {
+        console.error("Mongoose fallback save error:", innerErr);
+      }
     }
   }
   // Always save locally too for perfect synchronization and safety
-  writeLocalPortfolioData(newData);
+  writeLocalPortfolioData(cleanData);
+  return cleanData;
 }
 
 // Endpoint to fetch portfolio data
@@ -288,8 +261,8 @@ app.post("/api/portfolio", async (req, res) => {
   }
 
   try {
-    await savePortfolioData(newData);
-    res.json({ success: true, message: "Portfolio updated successfully" });
+    const saved = await savePortfolioData(newData);
+    res.json({ success: true, message: "Portfolio updated successfully", data: saved });
   } catch (err) {
     console.error("Failed to save portfolio data:", err);
     res.status(500).json({ error: "Failed to save portfolio data" });
@@ -298,7 +271,7 @@ app.post("/api/portfolio", async (req, res) => {
 
 // Endpoint to save contact messages
 app.post("/api/contact", async (req, res) => {
-  const { name, email, message } = req.body;
+  const { name, email, subject, message } = req.body;
   if (!name || !email || !message) {
     return res.status(400).json({ error: "Missing fields" });
   }
@@ -307,6 +280,7 @@ app.post("/api/contact", async (req, res) => {
     id: Date.now().toString(),
     name,
     email,
+    subject: subject || "Portfolio Inquiry",
     message,
     date: new Date()
   };

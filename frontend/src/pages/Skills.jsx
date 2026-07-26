@@ -1,56 +1,27 @@
 import React, { useState, useEffect } from "react";
 import { motion } from "framer-motion";
-import { ArrowUpRight, Code2, Database, Terminal, Cpu, Monitor, BrainCircuit } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import API_BASE from "../utils/api";
-
-const skillCards = [
-  {
-    icon: <div className="font-bebas text-5xl font-bold">C</div>, // Custom 'C' letter or icon
-    title: "C LANGUAGE",
-    description: "Strong foundation in C programming, data structures, algorithms and problem solving.",
-    progress: 90
-  },
-  {
-    icon: <div className="w-10 h-10 border-4 border-ink rounded-full flex items-center justify-center">
-      <div className="w-4 h-4 bg-ink rounded-tl-full rounded-br-full" />
-    </div>,
-    title: "PYTHON",
-    description: "Building efficient programs, automations and solving real-world problems with Python.",
-    progress: 90
-  },
-  {
-    icon: <div className="w-12 h-10 border-2 border-ink rounded-lg flex items-center justify-center font-bold text-xs">&lt;/&gt;</div>,
-    title: "DATA STRUCTURES",
-    description: "Strong grasp of data structures and algorithms to write optimized and efficient code.",
-    progress: 90
-  },
-  {
-    icon: <div className="font-bebas text-4xl font-bold flex items-center">C<span className="text-2xl mt-1">++</span></div>,
-    title: "C++",
-    description: "Object oriented programming, STL, and building efficient applications.",
-    progress: 85
-  },
-  {
-    icon: <div className="w-12 h-12 bg-ink text-paper rounded-full flex items-center justify-center font-bold text-sm">&lt;/&gt;</div>,
-    title: "VIBE CODING",
-    description: "Solving problems on coding platforms and improving logic and problem solving speed.",
-    progress: 80
-  },
-  {
-    icon: (
-      <BrainCircuit
-        size={40}
-        strokeWidth={1.5}
-        style={{ transform: "rotate(90deg)" }}
-      />
-    ),
-    title: "PROMPT ENGINEERING",
-    description: "Designing effective prompts and leveraging AI models to build smart and useful solutions.",
-    progress: 85
-  }
-];
+import SkillIcon from "../components/SkillIcon";
+import initialPortfolio from "../data/portfolio.json";
 
 export default function Skills() {
+  const [skills, setSkills] = useState(initialPortfolio.skills || []);
+
+  useEffect(() => {
+    fetch(`${API_BASE}/api/portfolio`)
+      .then((res) => {
+        if (res.ok) return res.json();
+        throw new Error("Failed to fetch skills");
+      })
+      .then((data) => {
+        if (data && Array.isArray(data.skills)) {
+          setSkills(data.skills);
+        }
+      })
+      .catch((err) => console.error("Error loading skills:", err));
+  }, []);
+
   const containerVariants = {
     hidden: { opacity: 0 },
     show: {
@@ -61,15 +32,14 @@ export default function Skills() {
 
   const itemVariants = {
     hidden: { opacity: 0, y: 20 },
-    show: { opacity: 1, y: 0, transition: { duration: 0.5, ease: "easeOut" } }
+    show: { opacity: 1, y: 0, transition: { duration: 0.4, ease: "easeOut" } }
   };
 
   return (
     <motion.section
       initial={{ opacity: 0 }}
-      whileInView={{ opacity: 1 }}
-      viewport={{ once: true }}
-      transition={{ duration: 0.8 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.6 }}
       className="w-full bg-transparent py-24 relative z-20"
     >
       <div className="max-w-7xl mx-auto px-6 lg:px-12 flex flex-col lg:flex-row gap-16 lg:gap-8">
@@ -96,29 +66,29 @@ export default function Skills() {
         {/* Right Side Cards Grid */}
         <div className="flex-1 w-full">
           <motion.div
+            key={skills.length}
             variants={containerVariants}
             initial="hidden"
-            whileInView="show"
-            viewport={{ once: true }}
+            animate="show"
             className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"
           >
-            {skillCards.map((skill, index) => (
+            {skills.map((skill, index) => (
               <motion.div
-                key={index}
+                key={skill.id || index}
                 variants={itemVariants}
-                className="flex flex-col justify-between border border-ink/20 rounded-xl p-6 bg-paper/50 hover:bg-paper hover:border-ink/40 transition-colors duration-300 h-64"
+                className="flex flex-col justify-between border border-ink/20 rounded-xl p-6 bg-paper/50 hover:bg-paper hover:border-ink/40 transition-colors duration-300 min-h-[16rem]"
               >
                 <div>
                   <div className="flex justify-between items-start mb-6">
                     <div className="text-ink">
-                      {skill.icon}
+                      <SkillIcon iconName={skill.iconName} size={36} className="text-ink" />
                     </div>
                   </div>
-                  <h3 className="font-bebas text-2xl tracking-wide text-ink mb-2">
+                  <h3 className="font-bebas text-2xl tracking-wide text-ink mb-2 uppercase">
                     {skill.title}
                   </h3>
-                  <p className="font-inter text-xs text-ink/80 leading-relaxed line-clamp-3">
-                    {skill.description}
+                  <p className="font-inter text-xs text-ink/80 leading-relaxed whitespace-pre-line">
+                    {skill.desc || skill.description}
                   </p>
                 </div>
               </motion.div>

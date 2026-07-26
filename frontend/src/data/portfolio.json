@@ -1,77 +1,107 @@
 {
   "homeBanner": {
     "title": "ANIRUDH CHITTIMILLA",
-    "subtitle": "Building Digital Experiences",
-    "roles": "B.Tech Student | Developer | Problem Solver",
-    "description": "Passionate developer focused on building modern, efficient, and scalable digital solutions. I enjoy transforming ideas into real-world applications through clean code, creative design, and continuous learning.",
-    "imageUrl": "https://ik.imagekit.io/y3evpdae0/freepik_br_ee1db127-e0c6-4d46-afd5-449ad2120392.png"
+    "subtitle": "Hello, I'm",
+    "roles": "DEVELOPER | DESIGNER | PROBLEM SOLVER",
+    "description": "I'm a B.Tech CSE (AI & ML) student who loves turning ideas into real-world solutions. I build full-stack applications and explore AI to create impactful experiences.",
+    "imageUrl": "https://res.cloudinary.com/dqsl62kr9/image/upload/v1784382887/portfolio_zy6lxy.png"
+  },
+  "about": {
+    "title": "ABOUT ME",
+    "statement": "PASSIONATE DEVELOPER &\nPROBLEM SOLVER",
+    "description": "I'm a B.Tech CSE (AI & ML) student who loves turning ideas into real-world solutions. I build full-stack applications and explore AI to create impactful experiences.",
+    "quote": "Solving real problems through code and creating meaningful digital experiences that make a difference.",
+    "dob": "9 July, 2006",
+    "age": "20",
+    "education": "B.Tech CSE (AI & ML)\nSree Datta Institute of Engineering and Science",
+    "location": "Yadadri Bhuvanagiri, Telangana, India",
+    "email": "chittimillaanirudh@gmail.com",
+    "imageUrl": "https://res.cloudinary.com/dqsl62kr9/image/upload/v1784818615/mypic_tzlbep.png"
   },
   "skills": [
     {
       "id": "01",
-      "title": "C",
-      "desc": "Strong foundation in programming concepts, memory management, and procedural logic implementation.",
-      "iconName": "Terminal",
-      "color": "hover:border-primary-dim/40 hover:shadow-[0_20px_40px_rgba(238,125,110,0.05)]",
-      "textColor": "text-primary"
+      "title": "C LANGUAGE",
+      "desc": "Strong foundation in C programming, data structures, algorithms and problem solving.",
+      "iconName": "Text:C"
     },
     {
       "id": "02",
-      "title": "C++",
-      "desc": "Object-oriented programming, STL mastery, and high-performance problem solving for competitive coding.",
-      "iconName": "Cpu",
-      "color": "hover:border-secondary/40 hover:shadow-[0_20px_40px_rgba(192,238,145,0.05)]",
-      "textColor": "text-secondary"
+      "title": "PYTHON",
+      "desc": "Building efficient programs, automations and solving real-world problems with Python.",
+      "iconName": "Code2"
     },
     {
       "id": "03",
-      "title": "Python",
-      "desc": "Scripting, logic building, and application development with a focus on clean, readable, and efficient code.",
-      "iconName": "Code2",
-      "color": "hover:border-tertiary/40 hover:shadow-[0_20px_40px_rgba(243,167,125,0.05)]",
-      "textColor": "text-tertiary"
+      "title": "DATA STRUCTURES",
+      "desc": "Strong grasp of data structures and algorithms to write optimized and efficient code.",
+      "iconName": "Network"
     },
     {
       "id": "04",
-      "title": "DSA",
-      "desc": "Efficient problem-solving using advanced data structures and optimized algorithms for complex challenges.",
-      "iconName": "Network",
-      "color": "hover:border-primary/40 hover:shadow-[0_20px_40px_rgba(255,142,127,0.05)]",
-      "textColor": "text-primary"
+      "title": "C++",
+      "desc": "Object oriented programming, STL, and building efficient applications.",
+      "iconName": "Text:C++"
     },
     {
       "id": "05",
-      "title": "Web Development",
-      "desc": "Acting as a system architect to build modern, responsive web applications. Creating highly customized, interactive UIs focusing on seamless front-end design and strong user experience.",
-      "iconName": "Globe",
-      "color": "hover:border-[#c0ee91]/40 hover:shadow-[0_20px_40px_rgba(192,238,145,0.05)]",
-      "textColor": "text-[#c0ee91]"
+      "title": "VIBE CODING",
+      "desc": "Solving problems on coding platforms and improving logic and problem solving speed.",
+      "iconName": "Text:</>"
     },
     {
       "id": "06",
-      "title": "Prompt Engineering",
-      "desc": "Expertly orchestrating advanced AI tools (Gemini, ChatGPT, Claude) for precise code generation, rapid debugging, and building complex web applications without manual hardcoding.",
-      "iconName": "Sparkles",
-      "color": "hover:border-[#ff8e7f]/40 hover:shadow-[0_20px_40px_rgba(255,142,127,0.05)]",
-      "textColor": "text-[#ff8e7f]"
+      "title": "PROMPT ENGINEERING",
+      "desc": "Designing effective prompts and leveraging AI models to build smart and useful solutions.",
+      "iconName": "BrainCircuit"
     }
   ],
   "projects": [
     {
-      "title": "LMT.U",
-      "subtitle": "Let Me Tell You",
+      "id": "lmtu",
+      "title": "LMTU",
+      "subtitle": "MEDICINE REMINDER SYSTEM",
       "category": "Live Project",
-      "desc": "A modern medicine management and family health tracking platform. In the spirit of complete transparency, this entire application was built, architected, and deployed using advanced AI orchestration. It showcases my ability to leverage prompt engineering, system design, and AI tools (Gemini, ChatGPT, and Claude) to bring a full-stack concept to life without traditional manual coding.",
-      "image": "https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?w=800&q=80",
-      "tags": [
-        "AI-Driven Development",
-        "Prompt Engineering",
-        "Gemini",
-        "ChatGPT",
-        "Claude",
-        "Vercel"
+      "desc": "LMTU is an AI-powered medicine reminder and tracking system that helps users manage their medications, get timely reminders, and track daily intake across multiple profiles.",
+      "points": [
+        "Multi-profile support",
+        "Smart reminders & notifications",
+        "Medicine tracking & history",
+        "AI report analysis & insights"
       ],
+      "tags": [
+        "React",
+        "Node.js",
+        "MongoDB",
+        "AI / Gemini",
+        "Tailwind CSS"
+      ],
+      "image": "https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?w=800&q=80",
       "link": "https://lmt-u-app.vercel.app"
+    },
+    {
+      "id": "gp",
+      "title": "GLOBAL PRICE",
+      "subtitle": "STANDARDIZING PRODUCT VALUE GLOBALLY",
+      "category": "Live Project",
+      "desc": "Global Price (GP) is a platform that standardizes product value across different countries by analyzing market trends, currency variations, and regional factors.",
+      "points": [
+        "Global price comparison",
+        "Real-time market analysis",
+        "Currency & region adjustments",
+        "Data-driven pricing insights"
+      ],
+      "tags": [
+        "React",
+        "Firebase",
+        "Charts.js",
+        "REST API",
+        "Tailwind CSS"
+      ],
+      "image": "https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?w=800&q=80",
+      "link": "https://global-price-gp.vercel.app"
     }
-  ]
+  ],
+  "experience": [],
+  "contactMessages": []
 }

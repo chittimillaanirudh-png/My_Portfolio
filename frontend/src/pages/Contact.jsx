@@ -1,6 +1,6 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { motion } from "framer-motion";
-import { Mail, Phone, MapPin, Send, User, PenLine } from "lucide-react";
+import { Mail, Phone, MapPin, Send, User, PenLine, CheckCircle2, AlertCircle } from "lucide-react";
 import API_BASE from "../utils/api";
 
 export default function Contact() {
@@ -11,7 +11,18 @@ export default function Contact() {
     message: ""
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [statusMessage, setStatusMessage] = useState("");
+  const [statusMessage, setStatusMessage] = useState(null); // { text, isError }
+  const [emailConfig, setEmailConfig] = useState(null);
+
+  useEffect(() => {
+    // Fetch dynamic EmailJS credentials from backend config
+    fetch(`${API_BASE}/api/config/emailjs`)
+      .then(res => res.ok ? res.json() : null)
+      .then(data => {
+        if (data) setEmailConfig(data);
+      })
+      .catch(err => console.error("EmailJS config fetch failed:", err));
+  }, []);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -21,10 +32,11 @@ export default function Contact() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setIsSubmitting(true);
-    setStatusMessage("Sending message...");
+    setStatusMessage({ text: "Sending message...", isError: false });
 
     try {
-      const response = await fetch(`${API_BASE}/api/messages`, {
+      // 1. Save contact message to backend database
+      const dbResponse = await fetch(`${API_BASE}/api/contact`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json"
@@ -32,18 +44,42 @@ export default function Contact() {
         body: JSON.stringify(formData)
       });
 
-      if (response.ok) {
-        setStatusMessage("Message sent successfully!");
+      // 2. Send email notification via EmailJS REST API if credentials exist
+      if (emailConfig && emailConfig.serviceId && emailConfig.templateId) {
+        try {
+          await fetch("https://api.emailjs.com/api/v1.0/email/send", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              service_id: emailConfig.serviceId,
+              template_id: emailConfig.templateId,
+              user_id: emailConfig.publicKey,
+              template_params: {
+                from_name: formData.name,
+                from_email: formData.email,
+                subject: formData.subject || "Portfolio Contact Inquiry",
+                message: formData.message,
+                to_email: "chittimillaanirudh@gmail.com"
+              }
+            })
+          });
+        } catch (emailErr) {
+          console.warn("EmailJS notification error:", emailErr);
+        }
+      }
+
+      if (dbResponse.ok) {
+        setStatusMessage({ text: "Message sent successfully! I will respond to your email soon.", isError: false });
         setFormData({ name: "", email: "", subject: "", message: "" });
       } else {
-        setStatusMessage("Failed to send message. Please try again.");
+        setStatusMessage({ text: "Failed to save message. Please try again.", isError: true });
       }
     } catch (err) {
-      console.error(err);
-      setStatusMessage("An error occurred. Please try again.");
+      console.error("Contact error:", err);
+      setStatusMessage({ text: "An error occurred while sending your message.", isError: true });
     } finally {
       setIsSubmitting(false);
-      setTimeout(() => setStatusMessage(""), 5000);
+      setTimeout(() => setStatusMessage(null), 6000);
     }
   };
 
@@ -189,7 +225,7 @@ export default function Contact() {
                   name="subject"
                   value={formData.subject}
                   onChange={handleChange}
-                  placeholder="Subject"
+                  placeholder="Subject (e.g., Job Opportunity / Project Inquiry)"
                   required
                   className="w-full bg-transparent border border-ink/30 rounded px-4 py-3 text-sm font-inter text-ink placeholder:text-ink/40 focus:outline-none focus:border-ink transition-colors"
                 />
@@ -222,8 +258,11 @@ export default function Contact() {
               </div>
 
               {statusMessage && (
-                <div className="mt-4 font-inter text-sm text-ink/80 font-medium">
-                  {statusMessage}
+                <div className={`mt-4 p-4 border rounded-xl flex items-center gap-3 text-sm font-inter ${
+                  statusMessage.isError ? "bg-red-500/10 border-red-500/30 text-red-700" : "bg-green-500/10 border-green-500/30 text-green-700"
+                }`}>
+                  {statusMessage.isError ? <AlertCircle size={18} /> : <CheckCircle2 size={18} />}
+                  <span>{statusMessage.text}</span>
                 </div>
               )}
 

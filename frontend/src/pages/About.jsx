@@ -1,19 +1,21 @@
 import React, { useState, useEffect } from "react";
 import { motion } from "framer-motion";
-import { Calendar, User, GraduationCap, MapPin, Mail, Phone, Code2, Laptop, Coffee, Target } from "lucide-react";
+import { Calendar, User, GraduationCap, MapPin, Mail, Code2, Laptop, Coffee, Target } from "lucide-react";
 import API_BASE from "../utils/api";
+import initialPortfolio from "../data/portfolio.json";
 
 export default function About() {
-  const [aboutData, setAboutData] = useState({
+  const [aboutData, setAboutData] = useState(initialPortfolio.about || {
     title: "ABOUT ME",
     statement: "PASSIONATE DEVELOPER &\nPROBLEM SOLVER",
-    description: "I'm a B.Tech CSE (AI & ML) student who loves turning ideas into real-world solutions. I build full-stack applications and explore AI to create impactful experiences.",
-    quote: "Solving real problems through code and creating meaningful digital experiences that make a difference.",
+    description: "I'm a B.Tech CSE (AI & ML) student who loves turning ideas into real-world solutions.",
+    quote: "Solving real problems through code and creating meaningful digital experiences.",
     dob: "9 July, 2006",
     age: "20",
     education: "B.Tech CSE (AI & ML)\nSree Datta Institute of Engineering and Science",
     location: "Yadadri Bhuvanagiri, Telangana, India",
     email: "chittimillaanirudh@gmail.com",
+    imageUrl: "https://res.cloudinary.com/dqsl62kr9/image/upload/v1784818615/mypic_tzlbep.png"
   });
 
   useEffect(() => {
@@ -34,6 +36,8 @@ export default function About() {
     { icon: <Target size={24} strokeWidth={1.5} />, value: "KEEP GROWING", label: "ALWAYS IMPROVING", isString: true }
   ];
 
+  const portraitSrc = aboutData.imageUrl || "https://res.cloudinary.com/dqsl62kr9/image/upload/v1784818615/mypic_tzlbep.png";
+
   return (
     <motion.section
       initial={{ opacity: 0 }}
@@ -44,18 +48,12 @@ export default function About() {
     >
       <div className="max-w-7xl mx-auto px-6 lg:px-12 flex flex-col lg:flex-row gap-12 lg:gap-24">
 
-        {/* Left Side: Empty or Portrait padding for layout matching if needed, but in screenshot it's text on the right of the image? 
-            Wait, the screenshot has the portrait on the LEFT, and the text on the RIGHT! */}
-
-        {/* We will leave a left placeholder for the portrait image from the Home page which stays fixed in the background/side, 
-            or is the portrait part of About? The screenshot shows AC logo top left, portrait on left, text on right.
-            Ah, in Home.jsx the portrait is on the right. In About.jsx it's on the left!
-            Let's add the portrait on the left. */}
+        {/* Left Side: Desktop Portrait */}
         <div className="hidden lg:block lg:w-5/12 h-full">
           <img
-            src="https://res.cloudinary.com/dqsl62kr9/image/upload/v1784818615/mypic_tzlbep.png"
+            src={portraitSrc}
             alt="Portrait"
-            className="w-full h-auto object-cover"
+            className="w-full h-auto object-cover rounded-2xl"
             style={{
               WebkitMaskImage: "linear-gradient(to bottom, black 80%, transparent 100%)",
               maskImage: "linear-gradient(to bottom, black 80%, transparent 100%)"
@@ -68,17 +66,17 @@ export default function About() {
 
           <div className="space-y-4">
             <h3 className="font-inter font-medium text-sm tracking-widest uppercase text-ink border-b border-ink/20 inline-block pb-1">
-              {aboutData.title}
+              {aboutData.title || "ABOUT ME"}
             </h3>
             <h2 className="text-4xl md:text-5xl lg:text-6xl font-bebas leading-[0.9] tracking-tight text-ink whitespace-pre-line">
-              {aboutData.statement}
+              {aboutData.statement || "PASSIONATE DEVELOPER &\nPROBLEM SOLVER"}
             </h2>
           </div>
 
-          {/* Mobile Portrait (Mobile only) - Rendered after headings */}
+          {/* Mobile Portrait */}
           <div className="block lg:hidden w-full h-[40vh] min-h-[300px] overflow-hidden rounded-2xl border border-ink/20">
             <img
-              src="https://res.cloudinary.com/dqsl62kr9/image/upload/v1784818615/mypic_tzlbep.png"
+              src={portraitSrc}
               alt="Portrait"
               className="w-full h-full object-cover object-center"
               style={{
@@ -88,7 +86,7 @@ export default function About() {
             />
           </div>
 
-          <p className="text-ink/80 font-inter text-base md:text-lg max-w-xl leading-relaxed pt-2">
+          <p className="text-ink/80 font-inter text-base md:text-lg max-w-xl leading-relaxed pt-2 whitespace-pre-line">
             {aboutData.description}
           </p>
 
@@ -98,34 +96,36 @@ export default function About() {
               <div className="grid grid-cols-[auto_1fr_2fr] gap-4 items-start">
                 <Calendar size={18} className="mt-0.5 text-ink/70" />
                 <span className="font-medium tracking-wide uppercase text-xs mt-1">DATE OF BIRTH</span>
-                <span className="text-ink/80">: {aboutData.dob}</span>
+                <span className="text-ink/80">: {aboutData.dob || "9 July, 2006"}</span>
 
                 <User size={18} className="mt-0.5 text-ink/70" />
                 <span className="font-medium tracking-wide uppercase text-xs mt-1">AGE</span>
-                <span className="text-ink/80">: {aboutData.age}</span>
+                <span className="text-ink/80">: {aboutData.age || "20"}</span>
 
                 <GraduationCap size={18} className="mt-0.5 text-ink/70" />
                 <span className="font-medium tracking-wide uppercase text-xs mt-1">EDUCATION</span>
-                <span className="text-ink/80 whitespace-pre-line">: {aboutData.education}</span>
+                <span className="text-ink/80 whitespace-pre-line">: {aboutData.education || "B.Tech CSE (AI & ML)"}</span>
 
                 <MapPin size={18} className="mt-0.5 text-ink/70" />
                 <span className="font-medium tracking-wide uppercase text-xs mt-1">LOCATION</span>
-                <span className="text-ink/80">: {aboutData.location}</span>
+                <span className="text-ink/80">: {aboutData.location || "Telangana, India"}</span>
 
                 <Mail size={18} className="mt-0.5 text-ink/70" />
                 <span className="font-medium tracking-wide uppercase text-xs mt-1">EMAIL</span>
-                <span className="text-ink/80">: {aboutData.email}</span>
+                <span className="text-ink/80">: {aboutData.email || "chittimillaanirudh@gmail.com"}</span>
               </div>
             </div>
 
             {/* Quote Card */}
-            <div className="w-full md:w-64 border border-ink/20 rounded-lg p-6 bg-paper/50">
-              <h4 className="font-inter font-medium text-xs tracking-widest uppercase mb-4 text-ink">WHAT DRIVES ME</h4>
-              <p className="font-inter text-sm leading-relaxed text-ink/80 italic relative">
-                <span className="text-4xl absolute -top-4 -left-2 text-ink/20 font-serif">"</span>
-                {aboutData.quote}
-              </p>
-            </div>
+            {aboutData.quote && (
+              <div className="w-full md:w-64 border border-ink/20 rounded-lg p-6 bg-paper/50">
+                <h4 className="font-inter font-medium text-xs tracking-widest uppercase mb-4 text-ink">WHAT DRIVES ME</h4>
+                <p className="font-inter text-sm leading-relaxed text-ink/80 italic relative">
+                  <span className="text-4xl absolute -top-4 -left-2 text-ink/20 font-serif">"</span>
+                  {aboutData.quote}
+                </p>
+              </div>
+            )}
           </div>
 
           {/* Stats Bar */}
