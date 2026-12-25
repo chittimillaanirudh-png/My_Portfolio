@@ -100,23 +100,50 @@ if (process.env.NODE_ENV !== "production") {
   }
 }
 
+// Track MongoDB connection promise so cold-start/serverless requests await it
+let mongoConnectPromise = null;
+let lastMongoFailTime = 0;
+const MONGO_RETRY_COOLDOWN_MS = 15000;
+
+async function ensureMongoConnected(forceRetry = false) {
+  if (!MONGODB_URI) return false;
+  if (mongoose.connection.readyState === 1) return true;
+
+  const isProdOrVercel = Boolean(process.env.VERCEL || process.env.NODE_ENV === "production");
+  if (!forceRetry && !isProdOrVercel && lastMongoFailTime && Date.now() - lastMongoFailTime < MONGO_RETRY_COOLDOWN_MS) {
+    return false;
+  }
+
+  if (!mongoConnectPromise) {
+    mongoConnectPromise = mongoose
+      .connect(MONGODB_URI, {
+        serverSelectionTimeoutMS: 5000, // Timeout after 5s instead of 30s so the server remains responsive
+      })
+      .then(() => {
+        lastMongoFailTime = 0;
+        console.log("Successfully connected to MongoDB Atlas");
+        return true;
+      })
+      .catch((err) => {
+        lastMongoFailTime = Date.now();
+        mongoConnectPromise = null;
+        console.error("MongoDB Atlas connection error:", err.message);
+        console.log("--------------------------------------------------------------------------------");
+        console.log("⚠️  MongoDB connection failed. This is usually due to one of the following:");
+        console.log("1. Your current IP address is not whitelisted in MongoDB Atlas.");
+        console.log("   Go to Atlas -> Network Access -> 'Add IP Address' -> Select 'Allow Access From Anywhere' (0.0.0.0/0).");
+        console.log("2. Incorrect MongoDB URI username or password.");
+        console.log("--------------------------------------------------------------------------------");
+        console.log("Falling back to local JSON file database for now.");
+        return false;
+      });
+  }
+
+  return mongoConnectPromise;
+}
+
 if (MONGODB_URI) {
-  mongoose.connect(MONGODB_URI, {
-    serverSelectionTimeoutMS: 5000, // Timeout after 5s instead of 30s so the server remains responsive
-  })
-    .then(() => {
-      console.log("Successfully connected to MongoDB Atlas");
-    })
-    .catch((err) => {
-      console.error("MongoDB Atlas connection error:", err.message);
-      console.log("--------------------------------------------------------------------------------");
-      console.log("⚠️  MongoDB connection failed. This is usually due to one of the following:");
-      console.log("1. Your current IP address is not whitelisted in MongoDB Atlas.");
-      console.log("   Go to Atlas -> Network Access -> 'Add IP Address' -> Select 'Allow Access From Anywhere' (0.0.0.0/0).");
-      console.log("2. Incorrect MongoDB URI username or password.");
-      console.log("--------------------------------------------------------------------------------");
-      console.log("Falling back to local JSON file database for now.");
-    });
+  ensureMongoConnected();
 } else {
   console.log("No MONGODB_URI environment variable detected. Running in local file system database mode.");
 }
@@ -138,14 +165,19 @@ function getLocalPortfolioData() {
 function writeLocalPortfolioData(data) {
   try {
     fs.writeFileSync(PORTFOLIO_FILE_PATH, JSON.stringify(data, null, 2), "utf-8");
+    return true;
   } catch (err) {
-    console.error("Failed to write to local portfolio JSON file:", err);
+    if (!process.env.VERCEL) {
+      console.error("Failed to write to local portfolio JSON file:", err);
+    }
+    return false;
   }
 }
 
 // Helper to get portfolio data (MongoDB with local file system fallback)
 async function getPortfolioData() {
-  if (mongoose.connection.readyState === 1) {
+  const isConnected = await ensureMongoConnected(false);
+  if (isConnected && mongoose.connection.readyState === 1) {
     try {
       const doc = await Portfolio.findOne().lean();
       if (doc) {
@@ -170,39 +202,64 @@ async function getPortfolioData() {
 
 // Helper to save portfolio data (MongoDB with local file system fallback)
 async function savePortfolioData(newData) {
-  const cleanData = { ...newData };
+  const cleanData = {
+    ...newData,
+    updatedAt: new Date()
+  };
   delete cleanData._id;
   delete cleanData.__v;
   delete cleanData.createdAt;
-  delete cleanData.updatedAt;
 
-  if (mongoose.connection.readyState === 1) {
+  // Normalize image URLs by trimming accidental whitespace
+  if (cleanData.homeBanner && typeof cleanData.homeBanner.imageUrl === "string") {
+    cleanData.homeBanner = {
+      ...cleanData.homeBanner,
+      imageUrl: cleanData.homeBanner.imageUrl.trim()
+    };
+  }
+  if (cleanData.about && typeof cleanData.about.imageUrl === "string") {
+    cleanData.about = {
+      ...cleanData.about,
+      imageUrl: cleanData.about.imageUrl.trim()
+    };
+  }
+
+  let savedToDb = false;
+  const isConnected = await ensureMongoConnected(true);
+  if (isConnected && mongoose.connection.readyState === 1) {
     try {
-      if (mongoose.connection.db) {
-        const collection = mongoose.connection.db.collection("portfolio");
-        await collection.deleteMany({});
-        await collection.insertOne(cleanData);
+      const collection = mongoose.connection.db
+        ? mongoose.connection.db.collection("portfolio")
+        : Portfolio.collection;
+      const existing = await collection.findOne({}, { projection: { _id: 1 } });
+      if (existing) {
+        await collection.replaceOne({ _id: existing._id }, cleanData);
+        await collection.deleteMany({ _id: { $ne: existing._id } });
       } else {
-        await Portfolio.deleteMany({});
-        await Portfolio.create(cleanData);
+        await collection.insertOne({ ...cleanData });
       }
+      savedToDb = true;
     } catch (err) {
       console.error("Error saving portfolio data to MongoDB:", err);
-      try {
-        await Portfolio.deleteMany({});
-        await Portfolio.create(cleanData);
-      } catch (innerErr) {
-        console.error("Mongoose fallback save error:", innerErr);
-      }
+      throw new Error("Failed to save portfolio changes to database.");
     }
+  } else if (MONGODB_URI && (process.env.VERCEL || process.env.NODE_ENV === "production")) {
+    throw new Error("Database connection unavailable. Could not save portfolio changes.");
   }
-  // Always save locally too for perfect synchronization and safety
-  writeLocalPortfolioData(cleanData);
+
+  // Always save locally too when the filesystem is writable
+  const savedLocally = writeLocalPortfolioData(cleanData);
+  if (!savedToDb && !savedLocally) {
+    throw new Error("Failed to save portfolio changes.");
+  }
   return cleanData;
 }
 
 // Endpoint to fetch portfolio data
 app.get("/api/portfolio", async (req, res) => {
+  res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
+  res.setHeader("Pragma", "no-cache");
+  res.setHeader("Expires", "0");
   const data = await getPortfolioData();
   res.json(data);
 });
@@ -265,7 +322,7 @@ app.post("/api/portfolio", async (req, res) => {
     res.json({ success: true, message: "Portfolio updated successfully", data: saved });
   } catch (err) {
     console.error("Failed to save portfolio data:", err);
-    res.status(500).json({ error: "Failed to save portfolio data" });
+    res.status(500).json({ error: err.message || "Failed to save portfolio data" });
   }
 });
 

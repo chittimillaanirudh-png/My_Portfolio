@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef, useCallback } from "react";
 import { motion } from "framer-motion";
 import AnimatedLogo from "./AnimatedLogo";
 import PaperTexture from "./PaperTexture";
@@ -6,6 +6,19 @@ import PaperTexture from "./PaperTexture";
 export default function Loader({ onComplete }) {
   const [progress, setProgress] = useState(0);
   const [stage, setStage] = useState(0); // 0: Ink spread, 1: Text reveal, 2: Underline & Subtitle, 3: Dissolve
+  const onCompleteRef = useRef(onComplete);
+  const hasCompletedRef = useRef(false);
+
+  useEffect(() => {
+    onCompleteRef.current = onComplete;
+  }, [onComplete]);
+
+  const finishLoading = useCallback(() => {
+    if (hasCompletedRef.current) return;
+    hasCompletedRef.current = true;
+    sessionStorage.setItem("portfolio_loaded_2026", "true");
+    onCompleteRef.current();
+  }, []);
 
   useEffect(() => {
     // Staggered stages for loader
@@ -14,8 +27,7 @@ export default function Loader({ onComplete }) {
       setTimeout(() => setStage(2), 2000), // Draw line + subtitle
       setTimeout(() => setStage(3), 3200), // Dissolve
       setTimeout(() => {
-        sessionStorage.setItem("portfolio_loaded_2026", "true");
-        onComplete();
+        finishLoading();
       }, 8300) // logo settles ~7.4s in, then holds on screen for ~0.9s before dismiss
     ];
 
@@ -34,7 +46,7 @@ export default function Loader({ onComplete }) {
       timers.forEach(clearTimeout);
       clearInterval(interval);
     };
-  }, [onComplete]);
+  }, [finishLoading]);
 
   const nameLetters = "ANIRUDH CHITTIMILLA".split("");
 
@@ -50,6 +62,16 @@ export default function Loader({ onComplete }) {
     >
       {/* Same Paper Texture Background as remaining pages */}
       <PaperTexture />
+
+      {/* Skip Button */}
+      <button
+        type="button"
+        onClick={finishLoading}
+        aria-label="Skip loading animation"
+        className="absolute top-6 right-6 md:top-8 md:right-10 z-20 px-4 py-1.5 rounded-full border border-ink/30 bg-paper/40 backdrop-blur-xs text-ink hover:bg-ink hover:text-paper transition-all duration-300 font-inter text-[10px] md:text-xs uppercase tracking-[0.2em] cursor-pointer"
+      >
+        Skip →
+      </button>
 
       {/* Floating ink speckles */}
       <div className="absolute inset-0 pointer-events-none overflow-hidden">

@@ -14,14 +14,18 @@ export default function Home() {
   });
 
   useEffect(() => {
-    fetch(`${API_BASE}/api/portfolio`)
+    fetch(`${API_BASE}/api/portfolio`, { cache: "no-store" })
       .then((res) => {
         if (res.ok) return res.json();
         throw new Error("Failed to load");
       })
       .then((data) => {
-        if (data.homeBanner) {
-          setBanner(data.homeBanner);
+        if (data && data.homeBanner) {
+          setBanner((prev) => ({
+            ...prev,
+            ...data.homeBanner,
+            imageUrl: (data.homeBanner.imageUrl || "").trim() || prev.imageUrl
+          }));
         }
       })
       .catch((err) => console.error("Error loading home banner:", err));
@@ -65,7 +69,7 @@ export default function Home() {
             variants={itemVariants}
             className="text-6xl sm:text-7xl md:text-8xl lg:text-9xl font-bebas text-ink leading-[0.85] tracking-tight"
           >
-            {banner.title.split(' ').map((word, i) => (
+            {(banner.title || "ANIRUDH CHITTIMILLA").split(' ').map((word, i) => (
               <span key={i} className="block">{word}</span>
             ))}
           </motion.h1>

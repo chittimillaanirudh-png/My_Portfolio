@@ -2,7 +2,7 @@ import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { 
   LogIn, Lock, User, Save, Plus, Trash2, Edit3, LogOut, 
-  Terminal, Cpu, Code2, Network, Globe, Sparkles, AlertCircle, CheckCircle, RefreshCw, Eye, Search, Layers, X, ArrowUpRight, Laptop, Pill
+  Terminal, Cpu, Code2, Network, Globe, Sparkles, AlertCircle, CheckCircle, RefreshCw, Eye, Search, Layers, X, ArrowUpRight, Laptop, Pill, Maximize2, Monitor, Smartphone, Download
 } from "lucide-react";
 import Toast from "../components/Toast";
 import API_BASE from "../utils/api";
@@ -74,6 +74,20 @@ export default function Admin() {
   // Custom Confirmation Modal State
   const [confirmDelete, setConfirmDelete] = useState(null); // { type, id, name }
 
+  // Full-Screen Zoom Preview Modal State
+  const [previewZoom, setPreviewZoom] = useState(null); // null | "banner" | "skill" | "project"
+  const [previewDevice, setPreviewDevice] = useState("desktop"); // "desktop" | "mobile"
+
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === "Escape" && previewZoom) {
+        setPreviewZoom(null);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [previewZoom]);
+
   useEffect(() => {
     // Check session
     const token = sessionStorage.getItem("admin_token");
@@ -88,7 +102,7 @@ export default function Admin() {
   const fetchPortfolio = async () => {
     setIsLoadingData(true);
     try {
-      const res = await fetch(`${API_BASE}/api/portfolio`);
+      const res = await fetch(`${API_BASE}/api/portfolio`, { cache: "no-store" });
       if (res.ok) {
         const data = await res.json();
         setPortfolio(prev => ({
@@ -199,7 +213,14 @@ export default function Admin() {
   };
 
   const handleSaveBanner = async () => {
-    await savePortfolio(portfolio);
+    const normalizedPortfolio = {
+      ...portfolio,
+      homeBanner: {
+        ...portfolio.homeBanner,
+        imageUrl: (portfolio.homeBanner?.imageUrl || "").trim()
+      }
+    };
+    await savePortfolio(normalizedPortfolio);
   };
 
   // Skill Handlers
@@ -728,9 +749,20 @@ export default function Admin() {
 
                 {/* Right 5 Columns: Live Public Banner Preview Box */}
                 <div className="lg:col-span-5 border border-ink/20 rounded-2xl p-6 bg-paper/80 space-y-4">
-                  <div className="flex items-center gap-2 pb-2 border-b border-ink/10 text-xs font-bebas uppercase tracking-widest text-ink/70">
-                    <Eye size={16} />
-                    <span>Live Homepage Hero Preview</span>
+                  <div className="flex items-center justify-between gap-2 pb-2 border-b border-ink/10 text-xs font-bebas uppercase tracking-widest text-ink/70">
+                    <div className="flex items-center gap-2">
+                      <Eye size={16} />
+                      <span>Live Homepage Hero Preview</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => { setPreviewDevice("desktop"); setPreviewZoom("banner"); }}
+                      className="flex items-center gap-1.5 px-3 py-1 rounded-full border border-ink/30 text-ink hover:bg-ink hover:text-paper transition-colors text-[10px] font-bebas uppercase tracking-widest"
+                      title="Zoom preview to full screen"
+                    >
+                      <Maximize2 size={12} />
+                      <span>Zoom</span>
+                    </button>
                   </div>
 
                   <div className="p-6 border border-ink/20 rounded-xl bg-paper/50 space-y-4 font-inter text-ink">
@@ -1010,9 +1042,20 @@ export default function Admin() {
 
                     {/* Right 5 Columns: LIVE DEMO PREVIEW BOX */}
                     <div className="lg:col-span-5 border border-ink/20 rounded-2xl p-6 bg-paper/80 space-y-4">
-                      <div className="flex items-center gap-2 pb-2 border-b border-ink/10 text-xs font-bebas uppercase tracking-widest text-ink/70">
-                        <Eye size={16} />
-                        <span>Live Public Preview</span>
+                      <div className="flex items-center justify-between gap-2 pb-2 border-b border-ink/10 text-xs font-bebas uppercase tracking-widest text-ink/70">
+                        <div className="flex items-center gap-2">
+                          <Eye size={16} />
+                          <span>Live Public Preview</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setPreviewZoom("skill")}
+                          className="flex items-center gap-1.5 px-3 py-1 rounded-full border border-ink/30 text-ink hover:bg-ink hover:text-paper transition-colors text-[10px] font-bebas uppercase tracking-widest"
+                          title="Zoom preview to full screen"
+                        >
+                          <Maximize2 size={12} />
+                          <span>Zoom</span>
+                        </button>
                       </div>
                       
                       <div className="flex flex-col justify-between border border-ink/20 rounded-xl p-6 bg-paper/50 h-64">
@@ -1403,9 +1446,20 @@ export default function Admin() {
 
                     {/* Right 5 Columns: LIVE DEMO PREVIEW BOX WITH TAG REMOVE BUTTONS */}
                     <div className="lg:col-span-5 border border-ink/20 rounded-2xl p-6 bg-paper/80 space-y-4">
-                      <div className="flex items-center gap-2 pb-2 border-b border-ink/10 text-xs font-bebas uppercase tracking-widest text-ink/70">
-                        <Eye size={16} />
-                        <span>Live Public Project Preview</span>
+                      <div className="flex items-center justify-between gap-2 pb-2 border-b border-ink/10 text-xs font-bebas uppercase tracking-widest text-ink/70">
+                        <div className="flex items-center gap-2">
+                          <Eye size={16} />
+                          <span>Live Public Project Preview</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setPreviewZoom("project")}
+                          className="flex items-center gap-1.5 px-3 py-1 rounded-full border border-ink/30 text-ink hover:bg-ink hover:text-paper transition-colors text-[10px] font-bebas uppercase tracking-widest"
+                          title="Zoom preview to full screen"
+                        >
+                          <Maximize2 size={12} />
+                          <span>Zoom</span>
+                        </button>
                       </div>
 
                       <div className="group border border-ink/20 rounded-xl p-6 bg-paper/50 relative flex flex-col h-full overflow-hidden">
@@ -1714,6 +1768,237 @@ export default function Admin() {
         </AnimatePresence>
       )}
       
+      {/* Full-Screen Zoom Preview Modal */}
+      <AnimatePresence>
+        {previewZoom && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setPreviewZoom(null)}
+            className="fixed inset-0 z-50 flex flex-col bg-paper/95 backdrop-blur-md text-ink"
+          >
+            {/* Modal Top Toolbar */}
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="flex flex-wrap items-center justify-between gap-4 px-6 py-4 border-b border-ink/20 bg-paper shrink-0"
+            >
+              <div className="flex items-center gap-3">
+                <Eye size={18} />
+                <span className="font-bebas text-lg uppercase tracking-widest">
+                  {previewZoom === "banner" && "Full Homepage Hero Preview"}
+                  {previewZoom === "skill" && "Full Skill Card Preview"}
+                  {previewZoom === "project" && "Full Project Card Preview"}
+                </span>
+              </div>
+
+              <div className="flex items-center gap-3">
+                {previewZoom === "banner" && (
+                  <div className="flex items-center border border-ink/20 rounded-full p-0.5 bg-paper">
+                    <button
+                      type="button"
+                      onClick={() => setPreviewDevice("desktop")}
+                      className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bebas uppercase tracking-widest transition-colors ${
+                        previewDevice === "desktop" ? "bg-ink text-paper" : "text-ink/70 hover:text-ink"
+                      }`}
+                    >
+                      <Monitor size={12} />
+                      <span>Desktop</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPreviewDevice("mobile")}
+                      className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bebas uppercase tracking-widest transition-colors ${
+                        previewDevice === "mobile" ? "bg-ink text-paper" : "text-ink/70 hover:text-ink"
+                      }`}
+                    >
+                      <Smartphone size={12} />
+                      <span>Mobile</span>
+                    </button>
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => setPreviewZoom(null)}
+                  className="flex items-center gap-1.5 px-4 py-1.5 rounded-full border border-ink/30 text-ink hover:bg-ink hover:text-paper transition-colors text-xs font-bebas uppercase tracking-widest"
+                >
+                  <X size={14} />
+                  <span>Close</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Modal Content Area */}
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="flex-1 overflow-auto p-4 md:p-8 flex items-center justify-center"
+            >
+              {previewZoom === "banner" && previewDevice === "desktop" && (
+                <div className="relative w-full max-w-[1440px] min-h-[75vh] bg-paper border border-ink/20 rounded-2xl overflow-hidden shadow-2xl grid grid-cols-1 lg:grid-cols-12">
+                  {/* Left Content */}
+                  <div className="lg:col-span-7 flex flex-col justify-center p-8 md:p-14 lg:p-16 space-y-6 z-10">
+                    <p className="text-ink font-inter text-lg md:text-xl font-medium">
+                      {portfolio.homeBanner?.subtitle || "Hello, I'm"}
+                    </p>
+                    <h1 className="text-5xl sm:text-6xl md:text-7xl lg:text-8xl xl:text-9xl font-bebas text-ink leading-[0.85] tracking-tight">
+                      {(portfolio.homeBanner?.title || "ANIRUDH CHITTIMILLA").split(" ").map((word, i) => (
+                        <span key={i} className="block">{word}</span>
+                      ))}
+                    </h1>
+                    <h2 className="text-ink font-inter font-bold text-sm md:text-base tracking-widest uppercase">
+                      {portfolio.homeBanner?.roles || "DEVELOPER | DESIGNER | PROBLEM SOLVER"}
+                    </h2>
+                    <p className="text-ink/80 font-inter text-base md:text-lg max-w-lg leading-relaxed whitespace-pre-line">
+                      {portfolio.homeBanner?.description || "Description preview..."}
+                    </p>
+                    <div className="flex flex-wrap gap-4 pt-4">
+                      <span className="flex items-center justify-center gap-2 border border-ink bg-ink text-paper px-8 py-4 text-sm font-inter font-medium tracking-wider uppercase min-w-[200px]">
+                        View My Work
+                        <ArrowUpRight size={18} />
+                      </span>
+                      <span className="flex items-center justify-center gap-2 border border-ink px-8 py-4 text-sm font-inter font-medium tracking-wider uppercase text-ink min-w-[200px]">
+                        Download CV
+                        <Download size={18} />
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Right Portrait */}
+                  <div className="lg:col-span-5 relative min-h-[360px] lg:min-h-full overflow-hidden border-t lg:border-t-0 lg:border-l border-ink/10 bg-ink/5">
+                    {portfolio.homeBanner?.imageUrl ? (
+                      <img
+                        src={portfolio.homeBanner.imageUrl}
+                        alt={portfolio.homeBanner?.title || "Homepage Hero Preview"}
+                        className="w-full h-full object-cover object-center"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center text-ink/40 font-bebas uppercase tracking-widest text-sm">
+                        No Image URL Provided
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {previewZoom === "banner" && previewDevice === "mobile" && (
+                <div className="w-full max-w-[390px] bg-paper border border-ink/30 rounded-3xl overflow-hidden shadow-2xl p-6 space-y-5 font-inter text-ink">
+                  <p className="text-base font-medium">
+                    {portfolio.homeBanner?.subtitle || "Hello, I'm"}
+                  </p>
+                  <h1 className="text-6xl font-bebas text-ink leading-[0.85] tracking-tight">
+                    {(portfolio.homeBanner?.title || "ANIRUDH CHITTIMILLA").split(" ").map((word, i) => (
+                      <span key={i} className="block">{word}</span>
+                    ))}
+                  </h1>
+                  <h2 className="text-xs font-bold tracking-widest uppercase">
+                    {portfolio.homeBanner?.roles || "DEVELOPER | DESIGNER | PROBLEM SOLVER"}
+                  </h2>
+                  <div className="w-full h-[320px] overflow-hidden rounded-2xl border border-ink/20 bg-ink/5">
+                    {portfolio.homeBanner?.imageUrl ? (
+                      <img
+                        src={portfolio.homeBanner.imageUrl}
+                        alt={portfolio.homeBanner?.title || "Mobile Preview"}
+                        className="w-full h-full object-cover object-center"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center text-ink/40 font-bebas uppercase tracking-widest text-xs">
+                        No Image URL Provided
+                      </div>
+                    )}
+                  </div>
+                  <p className="text-sm text-ink/80 leading-relaxed whitespace-pre-line">
+                    {portfolio.homeBanner?.description || "Description preview..."}
+                  </p>
+                  <div className="flex flex-col gap-3 pt-2">
+                    <span className="flex items-center justify-center gap-2 border border-ink bg-ink text-paper px-6 py-3.5 text-xs font-inter font-medium tracking-wider uppercase">
+                      View My Work
+                      <ArrowUpRight size={16} />
+                    </span>
+                    <span className="flex items-center justify-center gap-2 border border-ink px-6 py-3.5 text-xs font-inter font-medium tracking-wider uppercase text-ink">
+                      Download CV
+                      <Download size={16} />
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              {previewZoom === "skill" && editingSkill && (
+                <div className="w-full max-w-xl border border-ink/20 rounded-2xl p-10 md:p-12 bg-paper shadow-2xl space-y-6">
+                  <div className="flex justify-between items-start">
+                    <div className="text-ink">
+                      <SkillIcon iconName={editingSkill.iconName} size={56} />
+                    </div>
+                    <span className="text-xs font-mono opacity-50 px-3 py-1 border border-ink/20 rounded-full">
+                      {editingSkill.id}
+                    </span>
+                  </div>
+                  <h3 className="font-bebas text-4xl md:text-5xl tracking-wide text-ink uppercase">
+                    {editingSkill.title || "SKILL TITLE"}
+                  </h3>
+                  <p className="font-inter text-base text-ink/80 leading-relaxed whitespace-pre-line">
+                    {editingSkill.desc || editingSkill.description || "Skill description preview will render here in real-time..."}
+                  </p>
+                </div>
+              )}
+
+              {previewZoom === "project" && editingProject && (
+                <div className="w-full max-w-3xl border border-ink/20 rounded-2xl p-8 md:p-12 bg-paper shadow-2xl space-y-6">
+                  <div className="w-full h-64 md:h-80 rounded-xl overflow-hidden border border-ink/20 bg-ink/5 flex items-center justify-center">
+                    {editingProject.image ? (
+                      <img src={editingProject.image} alt={editingProject.title || "Project Preview"} className="w-full h-full object-cover" />
+                    ) : (
+                      <Laptop size={48} strokeWidth={1.5} className="text-ink/40" />
+                    )}
+                  </div>
+                  <div className="flex flex-wrap items-start justify-between gap-4 border-b border-ink/15 pb-4">
+                    <div>
+                      <span className="text-xs font-bebas uppercase tracking-widest text-ink/60 block mb-1">
+                        {editingProject.category || "Live Project"}
+                      </span>
+                      <h3 className="font-bebas text-4xl md:text-5xl tracking-wide text-ink">
+                        {editingProject.title || "PROJECT TITLE"}
+                      </h3>
+                      <p className="font-inter text-xs font-bold tracking-widest uppercase text-ink/70 mt-1">
+                        {editingProject.subtitle}
+                      </p>
+                    </div>
+                    {(editingProject.link || editingProject.liveUrl) && (
+                      <span className="inline-flex items-center gap-1.5 px-5 py-2.5 border border-ink bg-ink text-paper text-xs font-bebas uppercase tracking-widest rounded-full">
+                        Visit Live <ArrowUpRight size={14} />
+                      </span>
+                    )}
+                  </div>
+                  <p className="font-inter text-base text-ink/80 leading-relaxed whitespace-pre-line">
+                    {editingProject.desc || editingProject.description || "Project pitch description preview..."}
+                  </p>
+                  {((editingProject.pointsText !== undefined ? editingProject.pointsText.split("\n").filter(Boolean) : editingProject.points) || []).length > 0 && (
+                    <ul className="space-y-2">
+                      {((editingProject.pointsText !== undefined ? editingProject.pointsText.split("\n").filter(Boolean) : editingProject.points) || []).map((pt, i) => (
+                        <li key={i} className="flex items-start gap-2 font-inter text-sm text-ink/90">
+                          <span className="text-ink/50">→</span>
+                          {pt}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <div className="flex flex-wrap gap-2 pt-2">
+                    {(editingProject.tags || []).map((tech, i) => (
+                      <span
+                        key={i}
+                        className="px-3 py-1.5 border border-ink/30 text-ink text-xs font-inter font-bold uppercase tracking-wider rounded bg-paper/50"
+                      >
+                        {tech}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* Custom Delete Confirmation Modal */}
       <AnimatePresence>
         {confirmDelete && (
