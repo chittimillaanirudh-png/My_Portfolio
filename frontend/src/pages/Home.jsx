@@ -101,8 +101,8 @@ export default function Home() {
               <ArrowUpRight size={18} className="transform transition-transform duration-300 group-hover:translate-x-1 group-hover:-translate-y-1" />
             </Link>
             <a
-              href="#"
-              download
+              href="/resume/Anirudh_Chittimilla_Resume.pdf"
+              download="Anirudh_Chittimilla_Resume.pdf"
               className="group flex items-center justify-center gap-2 btn-outline px-8 py-4 text-sm font-inter font-medium tracking-wider uppercase text-ink hover:text-paper min-w-[200px]"
             >
               Download CV
