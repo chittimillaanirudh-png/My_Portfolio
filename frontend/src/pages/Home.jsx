@@ -2,26 +2,31 @@ import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { ArrowUpRight, Download, ArrowDown } from "lucide-react";
-import API_BASE from "../utils/api";
+import { getCachedPortfolio, fetchLivePortfolio } from "../utils/portfolioStore";
+
+function normalizeBanner(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  return {
+    ...raw,
+    imageUrl: (raw.imageUrl || "").trim()
+  };
+}
 
 export default function Home() {
-  const [banner, setBanner] = useState(null);
+  const [banner, setBanner] = useState(() => normalizeBanner(getCachedPortfolio()?.homeBanner));
 
   useEffect(() => {
-    fetch(`${API_BASE}/api/portfolio?t=${Date.now()}`, { cache: "no-store" })
-      .then((res) => {
-        if (res.ok) return res.json();
-        throw new Error("Failed to load");
-      })
+    let isMounted = true;
+    fetchLivePortfolio()
       .then((data) => {
-        if (data && data.homeBanner) {
-          setBanner({
-            ...data.homeBanner,
-            imageUrl: (data.homeBanner.imageUrl || "").trim()
-          });
+        if (isMounted && data && data.homeBanner) {
+          setBanner(normalizeBanner(data.homeBanner));
         }
       })
       .catch((err) => console.error("Error loading home banner:", err));
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   // Animation variants
@@ -29,13 +34,13 @@ export default function Home() {
     hidden: { opacity: 0 },
     visible: { 
       opacity: 1,
-      transition: { staggerChildren: 0.1, delayChildren: 0.2 }
+      transition: { staggerChildren: 0.08, delayChildren: 0.05 }
     }
   };
 
   const itemVariants = {
     hidden: { opacity: 0, y: 20 },
-    visible: { opacity: 1, y: 0, transition: { duration: 0.6, ease: [0.76, 0, 0.24, 1] } }
+    visible: { opacity: 1, y: 0, transition: { duration: 0.5, ease: [0.76, 0, 0.24, 1] } }
   };
 
   if (!banner) {
@@ -47,7 +52,7 @@ export default function Home() {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      transition={{ duration: 0.8 }}
+      transition={{ duration: 0.4 }}
       className="relative flex-grow flex flex-col justify-center pt-32 pb-12 w-full"
     >
       <div className="flex flex-col lg:grid lg:grid-cols-12 gap-8 lg:gap-12 items-center w-full">
@@ -84,6 +89,7 @@ export default function Home() {
               className="block lg:hidden w-full h-[45vh] min-h-[320px] overflow-hidden rounded-2xl border border-ink/20 mt-6 relative z-10"
             >
               <img
+                key={banner.imageUrl}
                 alt={banner.title || ""}
                 src={banner.imageUrl}
                 className="w-full h-full object-cover object-center"
@@ -119,10 +125,11 @@ export default function Home() {
           <motion.div 
             initial={{ opacity: 0, x: 20 }}
             animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: 1, delay: 0.5, ease: [0.76, 0, 0.24, 1] }}
+            transition={{ duration: 0.8, delay: 0.1, ease: [0.76, 0, 0.24, 1] }}
             className="hidden lg:block fixed right-0 top-0 w-[45vw] h-screen z-0 overflow-hidden"
           >
             <img
+              key={banner.imageUrl}
               alt={banner.title || ""}
               src={banner.imageUrl}
               className="w-full h-full object-cover object-center"

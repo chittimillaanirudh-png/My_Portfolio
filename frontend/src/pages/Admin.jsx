@@ -8,6 +8,7 @@ import Toast from "../components/Toast";
 import API_BASE from "../utils/api";
 import Logo from "../components/Logo";
 import SkillIcon, { SKILL_ICON_LIST } from "../components/SkillIcon";
+import { setCachedPortfolio, fetchLivePortfolio } from "../utils/portfolioStore";
 
 // Preset tech tags for quick selection in Projects
 const PRESET_TECH_TAGS = [
@@ -102,9 +103,8 @@ export default function Admin() {
   const fetchPortfolio = async () => {
     setIsLoadingData(true);
     try {
-      const res = await fetch(`${API_BASE}/api/portfolio`, { cache: "no-store" });
-      if (res.ok) {
-        const data = await res.json();
+      const data = await fetchLivePortfolio({ force: true });
+      if (data) {
         setPortfolio(prev => ({
           ...prev,
           ...data,
@@ -175,6 +175,7 @@ export default function Admin() {
         const resData = await res.json();
         const freshPortfolio = resData.data || updatedData;
         setPortfolio(freshPortfolio);
+        setCachedPortfolio(freshPortfolio);
         setToast({ message: "Portfolio saved and updated successfully!", type: "success" });
         return true;
       } else {

@@ -1,34 +1,23 @@
 import React, { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { Calendar, User, GraduationCap, MapPin, Mail, Code2, Laptop, Coffee, Target } from "lucide-react";
-import API_BASE from "../utils/api";
-import initialPortfolio from "../data/portfolio.json";
+import { getCachedPortfolio, fetchLivePortfolio } from "../utils/portfolioStore";
 
 export default function About() {
-  const [aboutData, setAboutData] = useState(initialPortfolio.about || {
-    title: "ABOUT ME",
-    statement: "PASSIONATE DEVELOPER &\nPROBLEM SOLVER",
-    description: "I'm a B.Tech CSE (AI & ML) student who loves turning ideas into real-world solutions.",
-    quote: "Solving real problems through code and creating meaningful digital experiences.",
-    dob: "9 July, 2006",
-    age: "20",
-    education: "B.Tech CSE (AI & ML)\nSree Datta Institute of Engineering and Science",
-    location: "Yadadri Bhuvanagiri, Telangana, India",
-    email: "chittimillaanirudh@gmail.com",
-    imageUrl: "https://res.cloudinary.com/dqsl62kr9/image/upload/v1784818615/mypic_tzlbep.png"
-  });
-  const [isAboutLoaded, setIsAboutLoaded] = useState(false);
+  const [aboutData, setAboutData] = useState(() => getCachedPortfolio()?.about || null);
 
   useEffect(() => {
-    fetch(`${API_BASE}/api/portfolio?t=${Date.now()}`, { cache: "no-store" })
-      .then(res => res.ok ? res.json() : null)
-      .then(data => {
-        if (data && data.about) {
-          setAboutData(prev => ({ ...prev, ...data.about }));
+    let isMounted = true;
+    fetchLivePortfolio()
+      .then((data) => {
+        if (isMounted && data && data.about) {
+          setAboutData(data.about);
         }
       })
-      .catch(err => console.error("Error loading about data:", err))
-      .finally(() => setIsAboutLoaded(true));
+      .catch((err) => console.error("Error loading about data:", err));
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   const stats = [
@@ -38,35 +27,43 @@ export default function About() {
     { icon: <Target size={24} strokeWidth={1.5} />, value: "KEEP GROWING", label: "ALWAYS IMPROVING", isString: true }
   ];
 
-  const portraitSrc = aboutData.imageUrl || "https://res.cloudinary.com/dqsl62kr9/image/upload/v1784818615/mypic_tzlbep.png";
+  if (!aboutData) {
+    return <div className="w-full min-h-[60vh] pt-32 pb-16" />;
+  }
+
+  const portraitSrc = (aboutData.imageUrl || "").trim() || "https://res.cloudinary.com/dqsl62kr9/image/upload/v1784818615/mypic_tzlbep.png";
 
   return (
     <motion.section
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      transition={{ duration: 0.8 }}
+      transition={{ duration: 0.6 }}
       className="w-full bg-transparent pt-32 pb-16 relative z-20"
     >
       <div className="max-w-7xl mx-auto px-6 lg:px-12 flex flex-col lg:flex-row gap-12 lg:gap-24">
 
         {/* Left Side: Desktop Portrait */}
-        <div className="hidden lg:block lg:w-5/12 min-h-[500px] h-full">
-          {isAboutLoaded && (
-            <img
-              src={portraitSrc}
-              alt="Portrait"
-              className="w-full h-auto object-cover rounded-2xl"
-              style={{
-                WebkitMaskImage: "linear-gradient(to bottom, black 80%, transparent 100%)",
-                maskImage: "linear-gradient(to bottom, black 80%, transparent 100%)"
-              }}
-            />
-          )}
-        </div>
+        <motion.div
+          initial={{ opacity: 0, x: -20 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ duration: 0.8, delay: 0.1, ease: [0.76, 0, 0.24, 1] }}
+          className="hidden lg:block lg:w-5/12 lg:shrink-0 self-start"
+        >
+          <img
+            key={portraitSrc}
+            src={portraitSrc}
+            alt="Portrait"
+            className="w-full h-auto object-cover rounded-2xl"
+            style={{
+              WebkitMaskImage: "linear-gradient(to bottom, black 80%, transparent 100%)",
+              maskImage: "linear-gradient(to bottom, black 80%, transparent 100%)"
+            }}
+          />
+        </motion.div>
 
         {/* Right Side */}
-        <div className="flex-1 space-y-10">
+        <div className="flex-1 min-w-0 space-y-10">
 
           <div className="space-y-4">
             <h3 className="font-inter font-medium text-sm tracking-widest uppercase text-ink border-b border-ink/20 inline-block pb-1">

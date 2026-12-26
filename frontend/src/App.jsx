@@ -17,6 +17,7 @@ import Projects from "./pages/Projects";
 import Contact from "./pages/Contact";
 import Admin from "./pages/Admin";
 import Experience from "./pages/Experience";
+import { fetchLivePortfolio } from "./utils/portfolioStore";
 
 // Scroll to top automatically on route changes
 function ScrollToTop() {
@@ -85,13 +86,18 @@ function AppLayout() {
 export default function App() {
   const [isLoadingComplete, setIsLoadingComplete] = useState(false);
 
+  // Prefetch live portfolio data and preload images immediately while LoadingScreen runs
+  // so clicking Skip shows the homepage instantly with real content.
+  useEffect(() => {
+    fetchLivePortfolio().catch((err) => console.error("Prefetch error:", err));
+  }, []);
+
   return (
     <BrowserRouter>
-      {/* Preload and render layout immediately behind the loading screen */}
-      <AppLayout />
-
       {/* Editorial Premium Loading Screen */}
       {!isLoadingComplete && <LoadingScreen onComplete={() => setIsLoadingComplete(true)} />}
+
+      {isLoadingComplete && <AppLayout />}
     </BrowserRouter>
   );
 }

@@ -117,7 +117,8 @@ async function ensureMongoConnected(forceRetry = false) {
   if (!mongoConnectPromise) {
     mongoConnectPromise = mongoose
       .connect(MONGODB_URI, {
-        serverSelectionTimeoutMS: 5000, // Timeout after 5s instead of 30s so the server remains responsive
+        serverSelectionTimeoutMS: 10000,
+        connectTimeoutMS: 10000,
       })
       .then(() => {
         lastMongoFailTime = 0;
@@ -174,27 +175,36 @@ function writeLocalPortfolioData(data) {
   }
 }
 
-// Helper to get portfolio data (MongoDB with local file system fallback)
+// Helper to get portfolio data (MongoDB with local file system fallback only in local dev)
 async function getPortfolioData() {
-  const isConnected = await ensureMongoConnected(false);
-  if (isConnected && mongoose.connection.readyState === 1) {
-    try {
-      const doc = await Portfolio.findOne().lean();
-      if (doc) {
-        return doc;
-      } else {
-        // If the database has no documents, seed it with the contents from local file
-        const localData = getLocalPortfolioData();
-        console.log("MongoDB is empty. Seeding with local portfolio data...");
-        if (mongoose.connection.db) {
-          await mongoose.connection.db.collection("portfolio").insertOne({ ...localData });
-        } else {
-          await Portfolio.create(localData);
+  const isProdOrVercel = Boolean(process.env.VERCEL || process.env.NODE_ENV === "production");
+  if (MONGODB_URI) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const isConnected = await ensureMongoConnected(attempt > 0);
+      if (isConnected && mongoose.connection.readyState === 1) {
+        try {
+          const doc = await Portfolio.findOne().lean();
+          if (doc) {
+            return doc;
+          } else {
+            // If the database has no documents, seed it with the contents from local file
+            const localData = getLocalPortfolioData();
+            console.log("MongoDB is empty. Seeding with local portfolio data...");
+            if (mongoose.connection.db) {
+              await mongoose.connection.db.collection("portfolio").insertOne({ ...localData });
+            } else {
+              await Portfolio.create(localData);
+            }
+            return localData;
+          }
+        } catch (err) {
+          console.error(`Error reading portfolio data from MongoDB (attempt ${attempt + 1}):`, err.message);
+          mongoConnectPromise = null;
         }
-        return localData;
       }
-    } catch (err) {
-      console.error("Error reading portfolio data from MongoDB, falling back:", err);
+    }
+    if (isProdOrVercel) {
+      throw new Error("Database temporarily unavailable.");
     }
   }
   return getLocalPortfolioData();
@@ -257,11 +267,18 @@ async function savePortfolioData(newData) {
 
 // Endpoint to fetch portfolio data
 app.get("/api/portfolio", async (req, res) => {
-  res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
+  res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0");
+  res.setHeader("CDN-Cache-Control", "no-store");
+  res.setHeader("Vercel-CDN-Cache-Control", "no-store");
   res.setHeader("Pragma", "no-cache");
   res.setHeader("Expires", "0");
-  const data = await getPortfolioData();
-  res.json(data);
+  try {
+    const data = await getPortfolioData();
+    res.json(data);
+  } catch (err) {
+    console.error("GET /api/portfolio failed:", err.message);
+    res.status(503).json({ error: err.message || "Unable to load portfolio data" });
+  }
 });
 
 // Endpoint to fetch public configurations (EmailJS credentials) dynamically

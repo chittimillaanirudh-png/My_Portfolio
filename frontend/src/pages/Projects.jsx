@@ -1,23 +1,24 @@
 import React, { useState, useEffect } from "react";
 import { motion } from "framer-motion";
-import { ArrowUpRight, Pill, Globe2, Laptop } from "lucide-react";
-import API_BASE from "../utils/api";
+import { ArrowUpRight } from "lucide-react";
+import { getCachedPortfolio, fetchLivePortfolio } from "../utils/portfolioStore";
 
 export default function Projects() {
-  const [projects, setProjects] = useState([]);
+  const cached = getCachedPortfolio();
+  const [projects, setProjects] = useState(() => (Array.isArray(cached?.projects) ? cached.projects : []));
 
   useEffect(() => {
-    fetch(`${API_BASE}/api/portfolio?t=${Date.now()}`, { cache: "no-store" })
-      .then((res) => {
-        if (res.ok) return res.json();
-        throw new Error("Failed to load projects");
-      })
+    let isMounted = true;
+    fetchLivePortfolio()
       .then((data) => {
-        if (data && Array.isArray(data.projects)) {
+        if (isMounted && data && Array.isArray(data.projects)) {
           setProjects(data.projects);
         }
       })
       .catch((err) => console.error("Error loading projects:", err));
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   const containerVariants = {
@@ -97,9 +98,14 @@ export default function Projects() {
 
                 {/* Title Header */}
                 <div className="flex items-center gap-4 mb-6 relative z-10 border-b border-ink/20 pb-6 w-full lg:w-[65%]">
-                  {project.image && (
+                  {(project.image || "").trim() && (
                     <div className="w-16 h-16 border border-ink/20 rounded-xl flex items-center justify-center bg-paper text-ink overflow-hidden shrink-0">
-                      <img src={project.image} alt={project.title} className="w-full h-full object-cover" />
+                      <img
+                        key={(project.image || "").trim()}
+                        src={(project.image || "").trim()}
+                        alt={project.title}
+                        className="w-full h-full object-cover"
+                      />
                     </div>
                   )}
                   <div>
