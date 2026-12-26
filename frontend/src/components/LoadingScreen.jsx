@@ -8,6 +8,8 @@ export default function Loader({ onComplete }) {
   const [stage, setStage] = useState(0); // 0: Ink spread, 1: Text reveal, 2: Underline & Subtitle, 3: Dissolve
   const onCompleteRef = useRef(onComplete);
   const hasCompletedRef = useRef(false);
+  const timersRef = useRef([]);
+  const intervalRef = useRef(null);
 
   useEffect(() => {
     onCompleteRef.current = onComplete;
@@ -16,13 +18,19 @@ export default function Loader({ onComplete }) {
   const finishLoading = useCallback(() => {
     if (hasCompletedRef.current) return;
     hasCompletedRef.current = true;
+    timersRef.current.forEach(clearTimeout);
+    timersRef.current = [];
+    if (intervalRef.current) {
+      clearInterval(intervalRef.current);
+      intervalRef.current = null;
+    }
     sessionStorage.setItem("portfolio_loaded_2026", "true");
     onCompleteRef.current();
   }, []);
 
   useEffect(() => {
     // Staggered stages for loader
-    const timers = [
+    timersRef.current = [
       setTimeout(() => setStage(1), 800),  // Type name
       setTimeout(() => setStage(2), 2000), // Draw line + subtitle
       setTimeout(() => setStage(3), 3200), // Dissolve
@@ -32,10 +40,13 @@ export default function Loader({ onComplete }) {
     ];
 
     // Smooth bottom progress line
-    const interval = setInterval(() => {
+    intervalRef.current = setInterval(() => {
       setProgress((prev) => {
         if (prev >= 100) {
-          clearInterval(interval);
+          if (intervalRef.current) {
+            clearInterval(intervalRef.current);
+            intervalRef.current = null;
+          }
           return 100;
         }
         return prev + 1;
@@ -43,8 +54,12 @@ export default function Loader({ onComplete }) {
     }, 82); // 100 ticks × 82ms ≈ 8.2s, matched to the new dismiss timeout above
 
     return () => {
-      timers.forEach(clearTimeout);
-      clearInterval(interval);
+      timersRef.current.forEach(clearTimeout);
+      timersRef.current = [];
+      if (intervalRef.current) {
+        clearInterval(intervalRef.current);
+        intervalRef.current = null;
+      }
     };
   }, [finishLoading]);
 

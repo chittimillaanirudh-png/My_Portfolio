@@ -8,7 +8,7 @@ export default function Home() {
   const [banner, setBanner] = useState(null);
 
   useEffect(() => {
-    fetch(`${API_BASE}/api/portfolio`, { cache: "no-store" })
+    fetch(`${API_BASE}/api/portfolio?t=${Date.now()}`, { cache: "no-store" })
       .then((res) => {
         if (res.ok) return res.json();
         throw new Error("Failed to load");

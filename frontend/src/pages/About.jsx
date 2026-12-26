@@ -17,16 +17,18 @@ export default function About() {
     email: "chittimillaanirudh@gmail.com",
     imageUrl: "https://res.cloudinary.com/dqsl62kr9/image/upload/v1784818615/mypic_tzlbep.png"
   });
+  const [isAboutLoaded, setIsAboutLoaded] = useState(false);
 
   useEffect(() => {
-    fetch(`${API_BASE}/api/portfolio`)
+    fetch(`${API_BASE}/api/portfolio?t=${Date.now()}`, { cache: "no-store" })
       .then(res => res.ok ? res.json() : null)
       .then(data => {
         if (data && data.about) {
           setAboutData(prev => ({ ...prev, ...data.about }));
         }
       })
-      .catch(err => console.error("Error loading about data:", err));
+      .catch(err => console.error("Error loading about data:", err))
+      .finally(() => setIsAboutLoaded(true));
   }, []);
 
   const stats = [
@@ -49,16 +51,18 @@ export default function About() {
       <div className="max-w-7xl mx-auto px-6 lg:px-12 flex flex-col lg:flex-row gap-12 lg:gap-24">
 
         {/* Left Side: Desktop Portrait */}
-        <div className="hidden lg:block lg:w-5/12 h-full">
-          <img
-            src={portraitSrc}
-            alt="Portrait"
-            className="w-full h-auto object-cover rounded-2xl"
-            style={{
-              WebkitMaskImage: "linear-gradient(to bottom, black 80%, transparent 100%)",
-              maskImage: "linear-gradient(to bottom, black 80%, transparent 100%)"
-            }}
-          />
+        <div className="hidden lg:block lg:w-5/12 min-h-[500px] h-full">
+          {isAboutLoaded && (
+            <img
+              src={portraitSrc}
+              alt="Portrait"
+              className="w-full h-auto object-cover rounded-2xl"
+              style={{
+                WebkitMaskImage: "linear-gradient(to bottom, black 80%, transparent 100%)",
+                maskImage: "linear-gradient(to bottom, black 80%, transparent 100%)"
+              }}
+            />
+          )}
         </div>
 
         {/* Right Side */}

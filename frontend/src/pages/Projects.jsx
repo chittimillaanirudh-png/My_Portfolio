@@ -2,13 +2,12 @@ import React, { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { ArrowUpRight, Pill, Globe2, Laptop } from "lucide-react";
 import API_BASE from "../utils/api";
-import initialPortfolio from "../data/portfolio.json";
 
 export default function Projects() {
-  const [projects, setProjects] = useState(initialPortfolio.projects || []);
+  const [projects, setProjects] = useState([]);
 
   useEffect(() => {
-    fetch(`${API_BASE}/api/portfolio`)
+    fetch(`${API_BASE}/api/portfolio?t=${Date.now()}`, { cache: "no-store" })
       .then((res) => {
         if (res.ok) return res.json();
         throw new Error("Failed to load projects");
@@ -98,13 +97,11 @@ export default function Projects() {
 
                 {/* Title Header */}
                 <div className="flex items-center gap-4 mb-6 relative z-10 border-b border-ink/20 pb-6 w-full lg:w-[65%]">
-                  <div className="w-16 h-16 border border-ink/20 rounded-xl flex items-center justify-center bg-paper text-ink overflow-hidden shrink-0">
-                    {project.image ? (
+                  {project.image && (
+                    <div className="w-16 h-16 border border-ink/20 rounded-xl flex items-center justify-center bg-paper text-ink overflow-hidden shrink-0">
                       <img src={project.image} alt={project.title} className="w-full h-full object-cover" />
-                    ) : (
-                      <Laptop size={32} strokeWidth={1.5} />
-                    )}
-                  </div>
+                    </div>
+                  )}
                   <div>
                     <h3 className="font-bebas text-4xl tracking-wide text-ink">{project.title}</h3>
                     <p className="font-inter text-[10px] md:text-xs font-bold tracking-widest uppercase text-ink/70">

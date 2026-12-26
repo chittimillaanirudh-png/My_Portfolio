@@ -87,10 +87,11 @@ export default function App() {
 
   return (
     <BrowserRouter>
+      {/* Preload and render layout immediately behind the loading screen */}
+      <AppLayout />
+
       {/* Editorial Premium Loading Screen */}
       {!isLoadingComplete && <LoadingScreen onComplete={() => setIsLoadingComplete(true)} />}
-
-      {isLoadingComplete && <AppLayout />}
     </BrowserRouter>
   );
 }
