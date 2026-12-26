@@ -2,7 +2,7 @@ import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { 
   LogIn, Lock, User, Save, Plus, Trash2, Edit3, LogOut, 
-  Terminal, Cpu, Code2, Network, Globe, Sparkles, AlertCircle, CheckCircle, RefreshCw, Eye, Search, Layers, X, ArrowUpRight, Laptop, Pill, Maximize2, Monitor, Smartphone, Download
+  Terminal, Cpu, Code2, Network, Globe, Sparkles, AlertCircle, CheckCircle, RefreshCw, Eye, Search, Layers, X, ArrowUpRight, Laptop, Pill, Maximize2, Monitor, Smartphone, Download, ArrowUp, ArrowDown
 } from "lucide-react";
 import Toast from "../components/Toast";
 import API_BASE from "../utils/api";
@@ -17,6 +17,55 @@ const PRESET_TECH_TAGS = [
   "REST API", "Next.js", "JavaScript", "HTML5", "CSS3",
   "Git", "AWS", "GCP", "Docker", "Redux", "TypeScript"
 ];
+
+// Default About Page structure for Admin editing and legacy DB migration
+const DEFAULT_ABOUT_ADMIN = {
+  title: "ABOUT ME",
+  statement: "A LITTLE ABOUT MYSELF.",
+  description:
+    "I'm Anirudh, a third-year B.Tech student specializing in Computer Science and Engineering (Artificial Intelligence & Machine Learning).\n\nI'm interested in programming, understanding how technology works, and exploring the concepts behind Artificial Intelligence and Machine Learning. I enjoy learning new technologies, practicing problem-solving, and applying my academic knowledge through personal projects.\n\nI'm currently focused on strengthening my programming fundamentals and developing practical technical knowledge as I continue my engineering journey.",
+  imageUrl: "https://res.cloudinary.com/dqsl62kr9/image/upload/v1784818615/mypic_tzlbep.png",
+  educationLabel: "EDUCATION",
+  educationDetails: {
+    degree: "Bachelor of Technology (B.Tech)",
+    department: "Computer Science and Engineering",
+    specialization: "Artificial Intelligence & Machine Learning",
+    institution: "Sree Dattha Institute of Engineering and Science",
+    academicLevel: "Third Year Undergraduate Student"
+  },
+  interestsLabel: "AREAS OF INTEREST",
+  interests: [
+    "Programming & Problem Solving",
+    "Artificial Intelligence",
+    "Machine Learning",
+    "Software Development"
+  ],
+  learningApproachLabel: "MY APPROACH TO LEARNING",
+  learningApproachDescription:
+    "I believe in building a strong foundation through consistent learning and practical exploration. My approach is to understand concepts, practice them through coding, explore their applications, and gradually improve through experimentation."
+};
+
+function normalizeAboutForAdmin(raw) {
+  const src = raw && typeof raw === "object" ? raw : {};
+  return {
+    title: src.title !== undefined ? src.title : DEFAULT_ABOUT_ADMIN.title,
+    statement: src.statement ? src.statement : DEFAULT_ABOUT_ADMIN.statement,
+    description: src.description !== undefined ? src.description : DEFAULT_ABOUT_ADMIN.description,
+    imageUrl: src.imageUrl !== undefined ? src.imageUrl : DEFAULT_ABOUT_ADMIN.imageUrl,
+    educationLabel: src.educationLabel !== undefined ? src.educationLabel : DEFAULT_ABOUT_ADMIN.educationLabel,
+    educationDetails: src.educationDetails !== undefined
+      ? { ...DEFAULT_ABOUT_ADMIN.educationDetails, ...src.educationDetails }
+      : { ...DEFAULT_ABOUT_ADMIN.educationDetails },
+    interestsLabel: src.interestsLabel !== undefined ? src.interestsLabel : DEFAULT_ABOUT_ADMIN.interestsLabel,
+    interests: Array.isArray(src.interests) ? [...src.interests] : [...DEFAULT_ABOUT_ADMIN.interests],
+    learningApproachLabel: src.learningApproachLabel !== undefined
+      ? src.learningApproachLabel
+      : DEFAULT_ABOUT_ADMIN.learningApproachLabel,
+    learningApproachDescription: src.learningApproachDescription !== undefined
+      ? src.learningApproachDescription
+      : DEFAULT_ABOUT_ADMIN.learningApproachDescription
+  };
+}
 
 export default function Admin() {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
@@ -39,21 +88,7 @@ export default function Admin() {
     },
     skills: [],
     projects: [],
-    about: {
-      title: "",
-      statement: "",
-      description: "",
-      quote: "",
-      dob: "",
-      age: "",
-      education: "",
-      location: "",
-      email: "",
-      imageUrl: "",
-      mission: "",
-      locationCurrent: "",
-      locationNative: ""
-    },
+    about: normalizeAboutForAdmin(DEFAULT_ABOUT_ADMIN),
     experience: [],
     contactMessages: []
   });
@@ -66,6 +101,7 @@ export default function Admin() {
   const [editingProject, setEditingProject] = useState(null);
   const [editingExperience, setEditingExperience] = useState(null);
   const [customTagInput, setCustomTagInput] = useState("");
+  const [newInterestInput, setNewInterestInput] = useState("");
   
   // Icon Selector Modal State inside Skill Editor
   const [showIconPicker, setShowIconPicker] = useState(false);
@@ -108,7 +144,7 @@ export default function Admin() {
         setPortfolio(prev => ({
           ...prev,
           ...data,
-          about: { ...prev.about, ...(data.about || {}) },
+          about: normalizeAboutForAdmin(data.about),
           homeBanner: { ...prev.homeBanner, ...(data.homeBanner || {}) }
         }));
       }
@@ -410,17 +446,107 @@ export default function Admin() {
 
   // About Handlers
   const handleAboutChange = (field, value) => {
-    setPortfolio({
-      ...portfolio,
+    setPortfolio((prev) => ({
+      ...prev,
       about: {
-        ...portfolio.about,
+        ...prev.about,
         [field]: value
       }
+    }));
+  };
+
+  const handleEducationChange = (field, value) => {
+    setPortfolio((prev) => ({
+      ...prev,
+      about: {
+        ...prev.about,
+        educationDetails: {
+          ...(prev.about?.educationDetails || {}),
+          [field]: value
+        }
+      }
+    }));
+  };
+
+  const handleAddInterest = () => {
+    const trimmed = newInterestInput.trim();
+    if (!trimmed) return;
+    setPortfolio((prev) => ({
+      ...prev,
+      about: {
+        ...prev.about,
+        interests: [...(prev.about?.interests || []), trimmed]
+      }
+    }));
+    setNewInterestInput("");
+  };
+
+  const handleUpdateInterest = (index, value) => {
+    setPortfolio((prev) => {
+      const updated = [...(prev.about?.interests || [])];
+      updated[index] = value;
+      return {
+        ...prev,
+        about: {
+          ...prev.about,
+          interests: updated
+        }
+      };
+    });
+  };
+
+  const handleDeleteInterest = (index) => {
+    setPortfolio((prev) => ({
+      ...prev,
+      about: {
+        ...prev.about,
+        interests: (prev.about?.interests || []).filter((_, i) => i !== index)
+      }
+    }));
+  };
+
+  const handleMoveInterest = (index, direction) => {
+    setPortfolio((prev) => {
+      const list = [...(prev.about?.interests || [])];
+      const targetIndex = index + direction;
+      if (targetIndex < 0 || targetIndex >= list.length) return prev;
+      [list[index], list[targetIndex]] = [list[targetIndex], list[index]];
+      return {
+        ...prev,
+        about: {
+          ...prev.about,
+          interests: list
+        }
+      };
     });
   };
 
   const handleSaveAbout = async () => {
-    await savePortfolio(portfolio);
+    const currentAbout = normalizeAboutForAdmin(portfolio.about);
+    const cleanedAbout = {
+      title: currentAbout.title.trim(),
+      statement: currentAbout.statement.trim(),
+      description: currentAbout.description.trim(),
+      imageUrl: (currentAbout.imageUrl || "").trim(),
+      educationLabel: currentAbout.educationLabel.trim(),
+      educationDetails: {
+        degree: (currentAbout.educationDetails?.degree || "").trim(),
+        department: (currentAbout.educationDetails?.department || "").trim(),
+        specialization: (currentAbout.educationDetails?.specialization || "").trim(),
+        institution: (currentAbout.educationDetails?.institution || "").trim(),
+        academicLevel: (currentAbout.educationDetails?.academicLevel || "").trim()
+      },
+      interestsLabel: currentAbout.interestsLabel.trim(),
+      interests: (currentAbout.interests || []).map((item) => item.trim()).filter(Boolean),
+      learningApproachLabel: currentAbout.learningApproachLabel.trim(),
+      learningApproachDescription: currentAbout.learningApproachDescription.trim()
+    };
+
+    const updatedPortfolio = {
+      ...portfolio,
+      about: cleanedAbout
+    };
+    await savePortfolio(updatedPortfolio);
   };
 
   // General Delete Confirmation
@@ -798,147 +924,286 @@ export default function Admin() {
               exit={{ opacity: 0, y: -15 }}
               className="space-y-8 max-w-4xl"
             >
-              <div className="bg-paper border border-ink/10 p-5 md:p-8 rounded-2xl space-y-6">
-                <h3 className="text-lg font-bebas font-light uppercase tracking-widest text-ink mb-2">
-                  Edit About Page Content
+              <div className="bg-paper border border-ink/10 p-5 md:p-8 rounded-2xl space-y-8">
+                <h3 className="text-lg font-bebas font-light uppercase tracking-widest text-ink">
+                  Edit About Page Settings
                 </h3>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div className="space-y-2">
-                    <label className="text-[10px] uppercase tracking-widest text-ink/60 font-bebas ml-1">
-                      Section Tagline
-                    </label>
-                    <input
-                      type="text"
-                      value={portfolio.about?.title || ""}
-                      onChange={(e) => handleAboutChange("title", e.target.value)}
-                      className="w-full bg-paper border border-ink/20 rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-ink/50"
-                      placeholder="e.g. ABOUT ME"
-                    />
-                  </div>
+                {/* Section A: Introduction */}
+                <div className="space-y-4">
+                  <h4 className="text-xs font-bebas uppercase tracking-widest text-ink/70 border-b border-ink/10 pb-2">
+                    1. Introduction
+                  </h4>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div className="space-y-2">
+                      <label className="text-[10px] uppercase tracking-widest text-ink/60 font-bebas ml-1">
+                        Section Label
+                      </label>
+                      <input
+                        type="text"
+                        value={portfolio.about?.title ?? ""}
+                        onChange={(e) => handleAboutChange("title", e.target.value)}
+                        className="w-full bg-paper border border-ink/20 rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-ink/50"
+                        placeholder="e.g. ABOUT ME"
+                      />
+                    </div>
 
-                  <div className="space-y-2">
-                    <label className="text-[10px] uppercase tracking-widest text-ink/60 font-bebas ml-1">
-                      Main Heading Statement
-                    </label>
-                    <input
-                      type="text"
-                      value={portfolio.about?.statement || ""}
-                      onChange={(e) => handleAboutChange("statement", e.target.value)}
-                      className="w-full bg-paper border border-ink/20 rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-ink/50"
-                      placeholder="e.g. PASSIONATE DEVELOPER & PROBLEM SOLVER"
-                    />
-                  </div>
+                    <div className="space-y-2">
+                      <label className="text-[10px] uppercase tracking-widest text-ink/60 font-bebas ml-1">
+                        Main Heading
+                      </label>
+                      <input
+                        type="text"
+                        value={portfolio.about?.statement ?? ""}
+                        onChange={(e) => handleAboutChange("statement", e.target.value)}
+                        className="w-full bg-paper border border-ink/20 rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-ink/50"
+                        placeholder="e.g. A LITTLE ABOUT MYSELF."
+                      />
+                    </div>
 
-                  <div className="col-span-1 md:col-span-2 space-y-2">
-                    <label className="text-[10px] uppercase tracking-widest text-ink/60 font-bebas ml-1">
-                      About Description (Paragraph)
-                    </label>
-                    <textarea
-                      rows={5}
-                      onKeyDown={handleKeyDownTab}
-                      value={portfolio.about?.description || ""}
-                      onChange={(e) => handleAboutChange("description", e.target.value)}
-                      className="w-full bg-paper border border-ink/20 rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-ink/50 resize-none font-inter text-sm"
-                      placeholder="Describe yourself..."
-                    />
-                  </div>
+                    <div className="col-span-1 md:col-span-2 space-y-2">
+                      <label className="text-[10px] uppercase tracking-widest text-ink/60 font-bebas ml-1">
+                        Introduction Description
+                      </label>
+                      <textarea
+                        rows={6}
+                        onKeyDown={handleKeyDownTab}
+                        value={portfolio.about?.description ?? ""}
+                        onChange={(e) => handleAboutChange("description", e.target.value)}
+                        className="w-full bg-paper border border-ink/20 rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-ink/50 resize-y font-inter text-sm"
+                        placeholder="Write a brief student introduction..."
+                      />
+                    </div>
 
-                  <div className="col-span-1 md:col-span-2 space-y-2">
-                    <label className="text-[10px] uppercase tracking-widest text-ink/60 font-bebas ml-1">
-                      Quote Card Text ("What Drives Me")
-                    </label>
-                    <textarea
-                      rows={3}
-                      onKeyDown={handleKeyDownTab}
-                      value={portfolio.about?.quote || ""}
-                      onChange={(e) => handleAboutChange("quote", e.target.value)}
-                      className="w-full bg-paper border border-ink/20 rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-ink/50 resize-none font-inter text-sm"
-                      placeholder="e.g. Solving real problems through code..."
-                    />
-                  </div>
-
-                  <div className="space-y-2">
-                    <label className="text-[10px] uppercase tracking-widest text-ink/60 font-bebas ml-1">
-                      Date of Birth
-                    </label>
-                    <input
-                      type="text"
-                      value={portfolio.about?.dob || ""}
-                      onChange={(e) => handleAboutChange("dob", e.target.value)}
-                      className="w-full bg-paper border border-ink/20 rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-ink/50"
-                      placeholder="e.g. 9 July, 2006"
-                    />
-                  </div>
-
-                  <div className="space-y-2">
-                    <label className="text-[10px] uppercase tracking-widest text-ink/60 font-bebas ml-1">
-                      Age
-                    </label>
-                    <input
-                      type="text"
-                      value={portfolio.about?.age || ""}
-                      onChange={(e) => handleAboutChange("age", e.target.value)}
-                      className="w-full bg-paper border border-ink/20 rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-ink/50"
-                      placeholder="e.g. 20"
-                    />
-                  </div>
-
-                  <div className="col-span-1 md:col-span-2 space-y-2">
-                    <label className="text-[10px] uppercase tracking-widest text-ink/60 font-bebas ml-1">
-                      Education
-                    </label>
-                    <textarea
-                      rows={2}
-                      onKeyDown={handleKeyDownTab}
-                      value={portfolio.about?.education || ""}
-                      onChange={(e) => handleAboutChange("education", e.target.value)}
-                      className="w-full bg-paper border border-ink/20 rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-ink/50 resize-none font-inter text-sm"
-                      placeholder="e.g. B.Tech CSE (AI & ML) - Sree Datta Institute..."
-                    />
-                  </div>
-
-                  <div className="space-y-2">
-                    <label className="text-[10px] uppercase tracking-widest text-ink/60 font-bebas ml-1">
-                      Location
-                    </label>
-                    <input
-                      type="text"
-                      value={portfolio.about?.location || ""}
-                      onChange={(e) => handleAboutChange("location", e.target.value)}
-                      className="w-full bg-paper border border-ink/20 rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-ink/50"
-                      placeholder="e.g. Telangana, India"
-                    />
-                  </div>
-
-                  <div className="space-y-2">
-                    <label className="text-[10px] uppercase tracking-widest text-ink/60 font-bebas ml-1">
-                      Email Address
-                    </label>
-                    <input
-                      type="text"
-                      value={portfolio.about?.email || ""}
-                      onChange={(e) => handleAboutChange("email", e.target.value)}
-                      className="w-full bg-paper border border-ink/20 rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-ink/50"
-                      placeholder="e.g. chittimillaanirudh@gmail.com"
-                    />
-                  </div>
-
-                  <div className="col-span-1 md:col-span-2 space-y-2">
-                    <label className="text-[10px] uppercase tracking-widest text-ink/60 font-bebas ml-1">
-                      Portrait Image Link (URL)
-                    </label>
-                    <input
-                      type="text"
-                      value={portfolio.about?.imageUrl || ""}
-                      onChange={(e) => handleAboutChange("imageUrl", e.target.value)}
-                      className="w-full bg-paper border border-ink/20 rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-ink/50"
-                      placeholder="https://res.cloudinary..."
-                    />
+                    <div className="col-span-1 md:col-span-2 space-y-2">
+                      <label className="text-[10px] uppercase tracking-widest text-ink/60 font-bebas ml-1">
+                        Portrait Image Link (URL)
+                      </label>
+                      <input
+                        type="text"
+                        value={portfolio.about?.imageUrl ?? ""}
+                        onChange={(e) => handleAboutChange("imageUrl", e.target.value)}
+                        className="w-full bg-paper border border-ink/20 rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-ink/50"
+                        placeholder="https://res.cloudinary..."
+                      />
+                    </div>
                   </div>
                 </div>
 
-                <div className="pt-4">
+                {/* Section B: Education Details */}
+                <div className="space-y-4">
+                  <h4 className="text-xs font-bebas uppercase tracking-widest text-ink/70 border-b border-ink/10 pb-2">
+                    2. Education Details
+                  </h4>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div className="col-span-1 md:col-span-2 space-y-2">
+                      <label className="text-[10px] uppercase tracking-widest text-ink/60 font-bebas ml-1">
+                        Education Section Label
+                      </label>
+                      <input
+                        type="text"
+                        value={portfolio.about?.educationLabel ?? ""}
+                        onChange={(e) => handleAboutChange("educationLabel", e.target.value)}
+                        className="w-full bg-paper border border-ink/20 rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-ink/50"
+                        placeholder="e.g. EDUCATION"
+                      />
+                    </div>
+
+                    <div className="space-y-2">
+                      <label className="text-[10px] uppercase tracking-widest text-ink/60 font-bebas ml-1">
+                        Degree
+                      </label>
+                      <input
+                        type="text"
+                        value={portfolio.about?.educationDetails?.degree ?? ""}
+                        onChange={(e) => handleEducationChange("degree", e.target.value)}
+                        className="w-full bg-paper border border-ink/20 rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-ink/50"
+                        placeholder="e.g. Bachelor of Technology (B.Tech)"
+                      />
+                    </div>
+
+                    <div className="space-y-2">
+                      <label className="text-[10px] uppercase tracking-widest text-ink/60 font-bebas ml-1">
+                        Department
+                      </label>
+                      <input
+                        type="text"
+                        value={portfolio.about?.educationDetails?.department ?? ""}
+                        onChange={(e) => handleEducationChange("department", e.target.value)}
+                        className="w-full bg-paper border border-ink/20 rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-ink/50"
+                        placeholder="e.g. Computer Science and Engineering"
+                      />
+                    </div>
+
+                    <div className="space-y-2">
+                      <label className="text-[10px] uppercase tracking-widest text-ink/60 font-bebas ml-1">
+                        Specialization
+                      </label>
+                      <input
+                        type="text"
+                        value={portfolio.about?.educationDetails?.specialization ?? ""}
+                        onChange={(e) => handleEducationChange("specialization", e.target.value)}
+                        className="w-full bg-paper border border-ink/20 rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-ink/50"
+                        placeholder="e.g. Artificial Intelligence & Machine Learning"
+                      />
+                    </div>
+
+                    <div className="space-y-2">
+                      <label className="text-[10px] uppercase tracking-widest text-ink/60 font-bebas ml-1">
+                        Academic Level
+                      </label>
+                      <input
+                        type="text"
+                        value={portfolio.about?.educationDetails?.academicLevel ?? ""}
+                        onChange={(e) => handleEducationChange("academicLevel", e.target.value)}
+                        className="w-full bg-paper border border-ink/20 rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-ink/50"
+                        placeholder="e.g. Third Year Undergraduate Student"
+                      />
+                    </div>
+
+                    <div className="col-span-1 md:col-span-2 space-y-2">
+                      <label className="text-[10px] uppercase tracking-widest text-ink/60 font-bebas ml-1">
+                        Institution
+                      </label>
+                      <input
+                        type="text"
+                        value={portfolio.about?.educationDetails?.institution ?? ""}
+                        onChange={(e) => handleEducationChange("institution", e.target.value)}
+                        className="w-full bg-paper border border-ink/20 rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-ink/50"
+                        placeholder="e.g. Sree Dattha Institute of Engineering and Science"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Section C: Areas of Interest */}
+                <div className="space-y-4">
+                  <h4 className="text-xs font-bebas uppercase tracking-widest text-ink/70 border-b border-ink/10 pb-2">
+                    3. Areas of Interest
+                  </h4>
+                  <div className="space-y-4">
+                    <div className="space-y-2">
+                      <label className="text-[10px] uppercase tracking-widest text-ink/60 font-bebas ml-1">
+                        Areas of Interest Section Label
+                      </label>
+                      <input
+                        type="text"
+                        value={portfolio.about?.interestsLabel ?? ""}
+                        onChange={(e) => handleAboutChange("interestsLabel", e.target.value)}
+                        className="w-full bg-paper border border-ink/20 rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-ink/50"
+                        placeholder="e.g. AREAS OF INTEREST"
+                      />
+                    </div>
+
+                    <div className="space-y-3">
+                      {(portfolio.about?.interests || []).length === 0 ? (
+                        <p className="text-xs text-ink/50 italic">No areas of interest added yet.</p>
+                      ) : (
+                        (portfolio.about?.interests || []).map((interest, idx, arr) => (
+                          <div key={idx} className="flex items-center gap-2">
+                            <span className="text-xs font-mono text-ink/50 w-6 text-center shrink-0">
+                              {String(idx + 1).padStart(2, "0")}
+                            </span>
+                            <input
+                              type="text"
+                              value={interest}
+                              onChange={(e) => handleUpdateInterest(idx, e.target.value)}
+                              className="flex-1 bg-paper border border-ink/20 rounded-xl px-4 py-2.5 text-sm text-ink focus:outline-none focus:border-ink/50"
+                              placeholder="Area of interest"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => handleMoveInterest(idx, -1)}
+                              disabled={idx === 0}
+                              className="p-2 rounded-lg border border-ink/20 text-ink hover:bg-ink/5 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                              title="Move up"
+                            >
+                              <ArrowUp size={14} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleMoveInterest(idx, 1)}
+                              disabled={idx === arr.length - 1}
+                              className="p-2 rounded-lg border border-ink/20 text-ink hover:bg-ink/5 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                              title="Move down"
+                            >
+                              <ArrowDown size={14} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteInterest(idx)}
+                              className="p-2 rounded-lg border border-ink/20 text-ink hover:bg-ink hover:text-paper transition-colors"
+                              title="Delete interest"
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          </div>
+                        ))
+                      )}
+                    </div>
+
+                    <div className="flex gap-2 pt-2">
+                      <input
+                        type="text"
+                        placeholder="Add new area of interest..."
+                        value={newInterestInput}
+                        onChange={(e) => setNewInterestInput(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            handleAddInterest();
+                          }
+                        }}
+                        className="flex-1 bg-paper border border-ink/20 rounded-xl px-4 py-2.5 text-sm text-ink focus:outline-none focus:border-ink/50"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleAddInterest}
+                        className="flex items-center gap-1.5 px-5 py-2.5 bg-ink text-paper rounded-xl text-xs font-bebas tracking-widest uppercase hover:bg-ink/90 transition-colors shrink-0"
+                      >
+                        <Plus size={14} />
+                        <span>Add</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Section D: Learning Approach */}
+                <div className="space-y-4">
+                  <h4 className="text-xs font-bebas uppercase tracking-widest text-ink/70 border-b border-ink/10 pb-2">
+                    4. Learning Approach
+                  </h4>
+                  <div className="space-y-4">
+                    <div className="space-y-2">
+                      <label className="text-[10px] uppercase tracking-widest text-ink/60 font-bebas ml-1">
+                        Section Label
+                      </label>
+                      <input
+                        type="text"
+                        value={portfolio.about?.learningApproachLabel ?? ""}
+                        onChange={(e) => handleAboutChange("learningApproachLabel", e.target.value)}
+                        className="w-full bg-paper border border-ink/20 rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-ink/50"
+                        placeholder="e.g. MY APPROACH TO LEARNING"
+                      />
+                    </div>
+
+                    <div className="space-y-2">
+                      <label className="text-[10px] uppercase tracking-widest text-ink/60 font-bebas ml-1">
+                        Description
+                      </label>
+                      <textarea
+                        rows={4}
+                        onKeyDown={handleKeyDownTab}
+                        value={portfolio.about?.learningApproachDescription ?? ""}
+                        onChange={(e) => handleAboutChange("learningApproachDescription", e.target.value)}
+                        className="w-full bg-paper border border-ink/20 rounded-xl px-4 py-3 text-ink focus:outline-none focus:border-ink/50 resize-y font-inter text-sm"
+                        placeholder="Describe your approach to learning..."
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="pt-4 border-t border-ink/10">
                   <button
                     onClick={handleSaveAbout}
                     className="flex items-center gap-2 px-8 py-4 bg-ink text-paper rounded-full font-bebas uppercase text-xs tracking-widest hover:bg-ink/90 transition-all duration-300"

@@ -1,7 +1,33 @@
 import React, { useState, useEffect } from "react";
 import { motion } from "framer-motion";
-import { Calendar, User, GraduationCap, MapPin, Mail, Code2, Laptop, Coffee, Target } from "lucide-react";
+import { GraduationCap, Compass, BookOpen } from "lucide-react";
 import { getCachedPortfolio, fetchLivePortfolio } from "../utils/portfolioStore";
+
+const DEFAULT_ABOUT = {
+  title: "ABOUT ME",
+  statement: "A LITTLE ABOUT MYSELF.",
+  description:
+    "I'm Anirudh, a third-year B.Tech student specializing in Computer Science and Engineering (Artificial Intelligence & Machine Learning).\n\nI'm interested in programming, understanding how technology works, and exploring the concepts behind Artificial Intelligence and Machine Learning. I enjoy learning new technologies, practicing problem-solving, and applying my academic knowledge through personal projects.\n\nI'm currently focused on strengthening my programming fundamentals and developing practical technical knowledge as I continue my engineering journey.",
+  imageUrl: "https://res.cloudinary.com/dqsl62kr9/image/upload/v1784818615/mypic_tzlbep.png",
+  educationLabel: "EDUCATION",
+  educationDetails: {
+    degree: "Bachelor of Technology (B.Tech)",
+    department: "Computer Science and Engineering",
+    specialization: "Artificial Intelligence & Machine Learning",
+    institution: "Sree Dattha Institute of Engineering and Science",
+    academicLevel: "Third Year Undergraduate Student"
+  },
+  interestsLabel: "AREAS OF INTEREST",
+  interests: [
+    "Programming & Problem Solving",
+    "Artificial Intelligence",
+    "Machine Learning",
+    "Software Development"
+  ],
+  learningApproachLabel: "MY APPROACH TO LEARNING",
+  learningApproachDescription:
+    "I believe in building a strong foundation through consistent learning and practical exploration. My approach is to understand concepts, practice them through coding, explore their applications, and gradually improve through experimentation."
+};
 
 export default function About() {
   const [aboutData, setAboutData] = useState(() => getCachedPortfolio()?.about || null);
@@ -20,18 +46,44 @@ export default function About() {
     };
   }, []);
 
-  const stats = [
-    { icon: <Code2 size={24} strokeWidth={1.5} />, value: "1+", label: "YEARS CODING" },
-    { icon: <Laptop size={24} strokeWidth={1.5} />, value: "2+", label: "PROJECTS BUILT" },
-    { icon: <Coffee size={24} strokeWidth={1.5} />, value: "500+", label: "HOURS LEARNING" },
-    { icon: <Target size={24} strokeWidth={1.5} />, value: "KEEP GROWING", label: "ALWAYS IMPROVING", isString: true }
-  ];
-
   if (!aboutData) {
     return <div className="w-full min-h-[60vh] pt-32 pb-16" />;
   }
 
-  const portraitSrc = (aboutData.imageUrl || "").trim() || "https://res.cloudinary.com/dqsl62kr9/image/upload/v1784818615/mypic_tzlbep.png";
+  const sectionLabel = aboutData.title !== undefined ? aboutData.title : DEFAULT_ABOUT.title;
+  const heading = aboutData.statement ? aboutData.statement : DEFAULT_ABOUT.statement;
+  const description = aboutData.description !== undefined ? aboutData.description : DEFAULT_ABOUT.description;
+
+  const educationLabel = aboutData.educationLabel !== undefined
+    ? aboutData.educationLabel
+    : DEFAULT_ABOUT.educationLabel;
+  const edu = aboutData.educationDetails !== undefined
+    ? aboutData.educationDetails
+    : DEFAULT_ABOUT.educationDetails;
+
+  const educationItems = [
+    { label: "DEGREE", value: edu?.degree },
+    { label: "DEPARTMENT", value: edu?.department },
+    { label: "SPECIALIZATION", value: edu?.specialization },
+    { label: "INSTITUTION", value: edu?.institution },
+    { label: "ACADEMIC LEVEL", value: edu?.academicLevel }
+  ].filter((item) => item.value && item.value.trim() !== "");
+
+  const interestsLabel = aboutData.interestsLabel !== undefined
+    ? aboutData.interestsLabel
+    : DEFAULT_ABOUT.interestsLabel;
+  const interests = (Array.isArray(aboutData.interests) ? aboutData.interests : DEFAULT_ABOUT.interests)
+    .map((item) => (typeof item === "string" ? item.trim() : ""))
+    .filter(Boolean);
+
+  const learningApproachLabel = aboutData.learningApproachLabel !== undefined
+    ? aboutData.learningApproachLabel
+    : DEFAULT_ABOUT.learningApproachLabel;
+  const learningApproachDescription = aboutData.learningApproachDescription !== undefined
+    ? aboutData.learningApproachDescription
+    : DEFAULT_ABOUT.learningApproachDescription;
+
+  const portraitSrc = (aboutData.imageUrl || "").trim() || DEFAULT_ABOUT.imageUrl;
 
   return (
     <motion.section
@@ -65,13 +117,18 @@ export default function About() {
         {/* Right Side */}
         <div className="flex-1 min-w-0 space-y-10">
 
+          {/* Section A – Introduction */}
           <div className="space-y-4">
-            <h3 className="font-inter font-medium text-sm tracking-widest uppercase text-ink border-b border-ink/20 inline-block pb-1">
-              {aboutData.title || "ABOUT ME"}
-            </h3>
-            <h2 className="text-4xl md:text-5xl lg:text-6xl font-bebas leading-[0.9] tracking-tight text-ink whitespace-pre-line">
-              {aboutData.statement || "PASSIONATE DEVELOPER &\nPROBLEM SOLVER"}
-            </h2>
+            {sectionLabel && (
+              <h3 className="font-inter font-medium text-sm tracking-widest uppercase text-ink border-b border-ink/20 inline-block pb-1">
+                {sectionLabel}
+              </h3>
+            )}
+            {heading && (
+              <h2 className="text-4xl md:text-5xl lg:text-6xl font-bebas leading-[0.9] tracking-tight text-ink whitespace-pre-line">
+                {heading}
+              </h2>
+            )}
           </div>
 
           {/* Mobile Portrait */}
@@ -87,62 +144,84 @@ export default function About() {
             />
           </div>
 
-          <p className="text-ink/80 font-inter text-base md:text-lg max-w-xl leading-relaxed pt-2 whitespace-pre-line">
-            {aboutData.description}
-          </p>
+          {description && (
+            <p className="text-ink/80 font-inter text-base md:text-lg max-w-xl leading-relaxed pt-2 whitespace-pre-line">
+              {description}
+            </p>
+          )}
 
-          <div className="flex flex-col md:flex-row gap-8 lg:gap-12 items-start">
-            {/* Details List */}
-            <div className="flex-1 space-y-4 font-inter text-sm md:text-base text-ink">
-              <div className="grid grid-cols-[auto_1fr_2fr] gap-4 items-start">
-                <Calendar size={18} className="mt-0.5 text-ink/70" />
-                <span className="font-medium tracking-wide uppercase text-xs mt-1">DATE OF BIRTH</span>
-                <span className="text-ink/80">: {aboutData.dob || "9 July, 2006"}</span>
-
-                <User size={18} className="mt-0.5 text-ink/70" />
-                <span className="font-medium tracking-wide uppercase text-xs mt-1">AGE</span>
-                <span className="text-ink/80">: {aboutData.age || "20"}</span>
-
-                <GraduationCap size={18} className="mt-0.5 text-ink/70" />
-                <span className="font-medium tracking-wide uppercase text-xs mt-1">EDUCATION</span>
-                <span className="text-ink/80 whitespace-pre-line">: {aboutData.education || "B.Tech CSE (AI & ML)"}</span>
-
-                <MapPin size={18} className="mt-0.5 text-ink/70" />
-                <span className="font-medium tracking-wide uppercase text-xs mt-1">LOCATION</span>
-                <span className="text-ink/80">: {aboutData.location || "Telangana, India"}</span>
-
-                <Mail size={18} className="mt-0.5 text-ink/70" />
-                <span className="font-medium tracking-wide uppercase text-xs mt-1">EMAIL</span>
-                <span className="text-ink/80">: {aboutData.email || "chittimillaanirudh@gmail.com"}</span>
+          {/* Section B – Education */}
+          {educationItems.length > 0 && (
+            <div className="border border-ink/20 rounded-xl p-6 bg-paper/50 space-y-5">
+              {educationLabel && (
+                <div className="flex items-center gap-2 border-b border-ink/15 pb-3">
+                  <GraduationCap size={18} strokeWidth={1.5} className="text-ink/70" />
+                  <h4 className="font-inter font-medium text-xs tracking-widest uppercase text-ink">
+                    {educationLabel}
+                  </h4>
+                </div>
+              )}
+              <div className="space-y-3 font-inter text-sm md:text-base text-ink">
+                {educationItems.map((item) => (
+                  <div
+                    key={item.label}
+                    className="grid grid-cols-1 sm:grid-cols-[160px_1fr] gap-1 sm:gap-4 items-start"
+                  >
+                    <span className="font-medium tracking-wide uppercase text-xs text-ink/60 sm:mt-1">
+                      {item.label}
+                    </span>
+                    <span className="text-ink/85">{item.value}</span>
+                  </div>
+                ))}
               </div>
             </div>
+          )}
 
-            {/* Quote Card */}
-            {aboutData.quote && (
-              <div className="w-full md:w-64 border border-ink/20 rounded-lg p-6 bg-paper/50">
-                <h4 className="font-inter font-medium text-xs tracking-widest uppercase mb-4 text-ink">WHAT DRIVES ME</h4>
-                <p className="font-inter text-sm leading-relaxed text-ink/80 italic relative">
-                  <span className="text-4xl absolute -top-4 -left-2 text-ink/20 font-serif">"</span>
-                  {aboutData.quote}
-                </p>
+          {/* Section C – Areas of Interest */}
+          {interests.length > 0 && (
+            <div className="space-y-4">
+              {interestsLabel && (
+                <div className="flex items-center gap-2">
+                  <Compass size={16} strokeWidth={1.5} className="text-ink/70" />
+                  <h4 className="font-inter font-medium text-xs tracking-widest uppercase text-ink border-b border-ink/20 inline-block pb-1">
+                    {interestsLabel}
+                  </h4>
+                </div>
+              )}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {interests.map((interest, idx) => (
+                  <div
+                    key={idx}
+                    className="border border-ink/20 rounded-xl px-5 py-4 bg-paper/50 flex items-center gap-3"
+                  >
+                    <span className="font-bebas text-xl text-ink/40 leading-none">
+                      {String(idx + 1).padStart(2, "0")}
+                    </span>
+                    <span className="font-inter text-sm md:text-base text-ink">
+                      {interest}
+                    </span>
+                  </div>
+                ))}
               </div>
-            )}
-          </div>
+            </div>
+          )}
 
-          {/* Stats Bar */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 border border-ink/20 rounded-xl p-6 bg-paper/50">
-            {stats.map((stat, i) => (
-              <div key={i} className={`flex flex-col items-center text-center space-y-2 ${i !== 0 ? 'md:border-l border-ink/10' : ''}`}>
-                <div className="text-ink mb-1">{stat.icon}</div>
-                <div className={`${stat.isString ? 'text-sm mt-1.5 font-bold tracking-widest uppercase' : 'text-3xl font-bebas tracking-wide'}`}>
-                  {stat.value}
+          {/* Section D – Learning Approach */}
+          {learningApproachDescription && (
+            <div className="border border-ink/20 rounded-lg p-6 bg-paper/50 space-y-3">
+              {learningApproachLabel && (
+                <div className="flex items-center gap-2">
+                  <BookOpen size={16} strokeWidth={1.5} className="text-ink/70" />
+                  <h4 className="font-inter font-medium text-xs tracking-widest uppercase text-ink">
+                    {learningApproachLabel}
+                  </h4>
                 </div>
-                <div className="font-inter text-[10px] tracking-widest uppercase text-ink/60">
-                  {stat.label}
-                </div>
-              </div>
-            ))}
-          </div>
+              )}
+              <p className="font-inter text-sm md:text-base leading-relaxed text-ink/80 whitespace-pre-line">
+                {learningApproachDescription}
+              </p>
+            </div>
+          )}
 
         </div>
       </div>

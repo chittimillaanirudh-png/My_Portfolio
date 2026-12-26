@@ -380,6 +380,9 @@ app.post("/api/contact", async (req, res) => {
   }
 });
 
+// Explicitly serve resume PDFs so SPA fallback never intercepts them
+app.use("/resume", express.static(path.resolve(__dirname, "../frontend/public/resume")));
+
 // Setup dev server vs production server static assets
 let vite;
 if (process.env.NODE_ENV !== "production") {

@@ -8,7 +8,7 @@
       "destination": "/api/index.js"
     },
     {
-      "source": "/:path*",
+      "source": "/((?!api/|resume/|assets/).*)",
       "destination": "/index.html"
     }
   ]

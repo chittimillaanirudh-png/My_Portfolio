@@ -111,19 +111,27 @@
     }
   ],
   "about": {
-    "title": "About Me",
-    "statement": "",
-    "description": "I am a dedicated and passionate B.Tech student with a strong interest in software development and problem-solving. I enjoy building efficient, scalable, and user-friendly applications that solve real-world challenges.\n",
-    "quote": "",
-    "dob": "",
-    "age": "",
-    "education": "",
-    "location": "",
-    "email": "",
-    "imageUrl": "",
-    "mission": "\"To leverage my technical skills and creativity to build impactful software solutions while continuously learning and growing in the field of technology.\"",
-    "locationCurrent": "",
-    "locationNative": ""
+    "title": "ABOUT ME",
+    "statement": "A LITTLE ABOUT MYSELF.",
+    "description": "I'm Anirudh, a third-year B.Tech student specializing in Computer Science and Engineering (Artificial Intelligence & Machine Learning).\n\nI'm interested in programming, understanding how technology works, and exploring the concepts behind Artificial Intelligence and Machine Learning. I enjoy learning new technologies, practicing problem-solving, and applying my academic knowledge through personal projects.\n\nI'm currently focused on strengthening my programming fundamentals and developing practical technical knowledge as I continue my engineering journey.",
+    "imageUrl": "https://res.cloudinary.com/dqsl62kr9/image/upload/v1784818615/mypic_tzlbep.png",
+    "educationLabel": "EDUCATION",
+    "educationDetails": {
+      "degree": "Bachelor of Technology (B.Tech)",
+      "department": "Computer Science and Engineering",
+      "specialization": "Artificial Intelligence & Machine Learning",
+      "institution": "Sree Dattha Institute of Engineering and Science",
+      "academicLevel": "Third Year Undergraduate Student"
+    },
+    "interestsLabel": "AREAS OF INTEREST",
+    "interests": [
+      "Programming & Problem Solving",
+      "Artificial Intelligence",
+      "Machine Learning",
+      "Software Development"
+    ],
+    "learningApproachLabel": "MY APPROACH TO LEARNING",
+    "learningApproachDescription": "I believe in building a strong foundation through consistent learning and practical exploration. My approach is to understand concepts, practice them through coding, explore their applications, and gradually improve through experimentation."
   },
   "experience": [],
   "contactMessages": [],
