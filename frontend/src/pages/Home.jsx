@@ -20,6 +20,7 @@ export default function Home() {
 
   const heroRef = useRef(null);
   const titleRef = useRef(null);
+  const wordRefs = useRef([]);
   const subtitleRef = useRef(null);
   const rolesRef = useRef(null);
   const descRef = useRef(null);
@@ -47,6 +48,7 @@ export default function Home() {
 
     const heroEl = heroRef.current;
     const titleEl = titleRef.current;
+    const words = wordRefs.current.filter(Boolean);
     const subtitleEl = subtitleRef.current;
     const rolesEl = rolesRef.current;
     const descEl = descRef.current;
@@ -58,10 +60,10 @@ export default function Home() {
     const mm = gsap.matchMedia();
 
     // ── DESKTOP (≥1024px): Full pinned center-to-right cinematic transition ──
-    mm.add("(min-width: 1024px) and (prefers-reduced-motion: no-preference)", () => {
+    mm.add("(min-width: 1024px)", () => {
       // Clear any previous inline transforms before measuring resting IMAGE 2 layout
-      const animatedEls = [titleEl, subtitleEl, rolesEl, descEl, buttonsEl, portraitEl, scrollHintEl].filter(Boolean);
-      gsap.set(animatedEls, { clearProps: "transform,opacity" });
+      const animatedEls = [titleEl, ...words, subtitleEl, rolesEl, descEl, buttonsEl, portraitEl, scrollHintEl].filter(Boolean);
+      gsap.set(animatedEls, { clearProps: "transform,opacity,maskImage,webkitMaskImage" });
 
       const getTitleStart = () => {
         if (!titleEl) return { x: 0, y: 0, scale: 1 };
@@ -74,17 +76,31 @@ export default function Home() {
         const vw = window.innerWidth;
         const vh = window.innerHeight;
         // Scale so the stacked name spans boldly across the viewport like IMAGE 1
-        const maxScaleByWidth = (vw * 0.86) / Math.max(rect.width, 1);
+        const maxScaleByWidth = (vw * 0.90) / Math.max(rect.width, 1);
         const maxScaleByHeight = (vh * 0.62) / Math.max(rect.height, 1);
-        const scale = Math.max(1.35, Math.min(2.65, maxScaleByWidth, maxScaleByHeight));
+        const scale = Math.max(1.35, Math.min(2.75, maxScaleByWidth, maxScaleByHeight));
 
         const rectCenterX = rect.left + rect.width / 2;
         const rectCenterY = rect.top + rect.height / 2;
         return {
           x: vw / 2 - rectCenterX,
-          y: vh * 0.50 - rectCenterY,
+          y: vh * 0.54 - rectCenterY,
           scale
         };
+      };
+
+      const getWordCenterOffsetX = (wordEl) => {
+        if (!titleEl || !wordEl) return 0;
+        const prevTitleTransform = titleEl.style.transform;
+        const prevWordTransform = wordEl.style.transform;
+        titleEl.style.transform = "none";
+        wordEl.style.transform = "none";
+        const titleWidth = titleEl.getBoundingClientRect().width;
+        const wordWidth = wordEl.getBoundingClientRect().width;
+        titleEl.style.transform = prevTitleTransform;
+        wordEl.style.transform = prevWordTransform;
+        // Center shorter lines (like "ANIRUDH") over the widest line ("CHITTIMILLA") in Phase 1
+        return Math.max(0, (titleWidth - wordWidth) / 2);
       };
 
       const getPortraitStart = () => {
@@ -96,12 +112,13 @@ export default function Home() {
 
         const vw = window.innerWidth;
         const rectCenterX = rect.left + rect.width / 2;
-        // Visually center the full uncropped portrait at 0% scroll (IMAGE 1)
-        // with a slight scale-up that eases down to 1.0 as it settles on the right (IMAGE 2)
+        const imgEl = portraitEl.querySelector("img");
+        const imgWidth = imgEl ? imgEl.getBoundingClientRect().width : rect.width;
+        // Slightly nudge left so the face itself (not just the sweater bbox) centers dead-on
         return {
-          x: vw / 2 - rectCenterX,
+          x: vw / 2 - rectCenterX - imgWidth * 0.065,
           y: 0,
-          scale: 1.04
+          scale: 1.03
         };
       };
 
@@ -111,6 +128,10 @@ export default function Home() {
       if (portraitEl) {
         gsap.set(portraitEl, { transformOrigin: "center bottom", willChange: "transform" });
       }
+
+      // Softly feather the right edge of the cutout PNG while centered in Phase 1
+      // (fades out completely once settled off the right edge of the viewport in Phase 3)
+      const portraitImgEl = portraitEl ? portraitEl.querySelector("img") : null;
 
       const tl = gsap.timeline({
         scrollTrigger: {
@@ -139,7 +160,24 @@ export default function Home() {
             y: 0,
             scale: 1,
             ease: "power2.inOut",
-            duration: 1
+            duration: 0.95
+          },
+          0
+        );
+      }
+
+      if (portraitImgEl) {
+        tl.fromTo(
+          portraitImgEl,
+          {
+            webkitMaskImage: "linear-gradient(to left, transparent 0%, black 10%, black 100%)",
+            maskImage: "linear-gradient(to left, transparent 0%, black 10%, black 100%)"
+          },
+          {
+            webkitMaskImage: "linear-gradient(to left, black 0%, black 10%, black 100%)",
+            maskImage: "linear-gradient(to left, black 0%, black 10%, black 100%)",
+            ease: "power2.inOut",
+            duration: 0.7
           },
           0
         );
@@ -159,43 +197,54 @@ export default function Home() {
             y: 0,
             scale: 1,
             ease: "power2.inOut",
-            duration: 0.95
+            duration: 0.78
           },
           0
         );
       }
 
-      // Subtitle, Roles, Description, Buttons smoothly reveal and settle into IMAGE 2 positions
+      // Center shorter words (e.g. ANIRUDH) symmetrically behind the portrait in Phase 1,
+      // then smoothly left-align them with the widest line for IMAGE 2
+      words.forEach((wordEl) => {
+        tl.fromTo(
+          wordEl,
+          { x: () => getWordCenterOffsetX(wordEl) },
+          { x: 0, ease: "power2.inOut", duration: 0.72 },
+          0
+        );
+      });
+
+      // Subtitle, Roles, Description, Buttons reveal cleanly after the title clears their space
       if (subtitleEl) {
         tl.fromTo(
           subtitleEl,
-          { opacity: 0, y: -14 },
-          { opacity: 1, y: 0, ease: "power2.out", duration: 0.45 },
-          0.30
+          { opacity: 0, y: -12 },
+          { opacity: 1, y: 0, ease: "power2.out", duration: 0.35 },
+          0.48
         );
       }
       if (rolesEl) {
         tl.fromTo(
           rolesEl,
-          { opacity: 0, y: 18 },
-          { opacity: 1, y: 0, ease: "power2.out", duration: 0.45 },
-          0.38
+          { opacity: 0, y: 14 },
+          { opacity: 1, y: 0, ease: "power2.out", duration: 0.35 },
+          0.56
         );
       }
       if (descEl) {
         tl.fromTo(
           descEl,
-          { opacity: 0, y: 20 },
-          { opacity: 1, y: 0, ease: "power2.out", duration: 0.45 },
-          0.45
+          { opacity: 0, y: 16 },
+          { opacity: 1, y: 0, ease: "power2.out", duration: 0.35 },
+          0.62
         );
       }
       if (buttonsEl) {
         tl.fromTo(
           buttonsEl,
-          { opacity: 0, y: 22 },
-          { opacity: 1, y: 0, ease: "power2.out", duration: 0.45 },
-          0.52
+          { opacity: 0, y: 18 },
+          { opacity: 1, y: 0, ease: "power2.out", duration: 0.32 },
+          0.68
         );
       }
 
@@ -204,7 +253,7 @@ export default function Home() {
         tl.fromTo(
           scrollHintEl,
           { opacity: 0.75, y: 0 },
-          { opacity: 0, y: 12, ease: "power1.out", duration: 0.16 },
+          { opacity: 0, y: 12, ease: "power1.out", duration: 0.14 },
           0
         );
       }
@@ -222,8 +271,8 @@ export default function Home() {
       };
     });
 
-    // ── TABLET & MOBILE (<1024px): Simplified smooth scroll-free entrance ──
-    mm.add("(max-width: 1023px) and (prefers-reduced-motion: no-preference)", () => {
+    // ── TABLET & MOBILE (<1024px): Simplified smooth scroll transition ──
+    mm.add("(max-width: 1023px)", () => {
       const mobileEls = [subtitleEl, titleEl, rolesEl, mobilePortraitEl, descEl, buttonsEl].filter(Boolean);
       gsap.fromTo(
         mobileEls,
@@ -243,13 +292,6 @@ export default function Home() {
           }
         });
       }
-    });
-
-    // ── REDUCED MOTION: Keep exact final resting layout immediately ──
-    mm.add("(prefers-reduced-motion: reduce)", () => {
-      const allEls = [titleEl, subtitleEl, rolesEl, descEl, buttonsEl, portraitEl, mobilePortraitEl].filter(Boolean);
-      gsap.set(allEls, { clearProps: "all", opacity: 1 });
-      if (scrollHintEl) gsap.set(scrollHintEl, { display: "none" });
     });
 
     return () => {
@@ -286,7 +328,13 @@ export default function Home() {
               className="w-fit text-6xl sm:text-7xl md:text-8xl lg:text-9xl font-bebas text-ink leading-[0.85] tracking-tight"
             >
               {(banner.title || "").split(" ").filter(Boolean).map((word, i) => (
-                <span key={i} className="block">{word}</span>
+                <span
+                  key={i}
+                  ref={(el) => { wordRefs.current[i] = el; }}
+                  className="block w-fit"
+                >
+                  {word}
+                </span>
               ))}
             </h1>
 
@@ -347,6 +395,7 @@ export default function Home() {
       {banner.imageUrl && (
         <div
           ref={portraitRef}
+          data-hero-portrait="desktop"
           className="hidden lg:flex lg:items-end lg:justify-center lg:absolute lg:right-0 lg:bottom-0 lg:w-[45vw] lg:h-screen z-20 pointer-events-none select-none overflow-visible"
         >
           <img
@@ -354,7 +403,7 @@ export default function Home() {
             alt={banner.title || ""}
             src={banner.imageUrl}
             onLoad={handlePortraitLoad}
-            className="h-[96vh] w-auto max-w-none shrink-0 object-contain object-bottom"
+            className="h-[88vh] w-auto max-w-none shrink-0 object-contain object-bottom"
           />
         </div>
       )}
@@ -366,7 +415,7 @@ export default function Home() {
         className="hidden lg:flex items-center gap-2 absolute bottom-6 left-12 z-30 pointer-events-none font-inter text-[10px] font-bold uppercase tracking-[0.25em] text-ink/70"
       >
         <span>Scroll</span>
-        <ArrowDown size={14} className="animate-bounce" />
+        <ArrowDown size={14} className="animate-bounce motion-reduce:animate-none" />
       </div>
     </section>
   );

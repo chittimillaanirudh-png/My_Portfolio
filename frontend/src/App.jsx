@@ -35,7 +35,7 @@ function AppLayout() {
   const isHome = location.pathname === "/";
 
   return (
-    <div id="page-content" className="relative min-h-screen flex flex-col bg-paper overflow-x-hidden">
+    <div id="page-content" className="relative min-h-screen flex flex-col bg-paper overflow-x-clip">
       {/* Scroll Restoration */}
       <ScrollToTop />
 

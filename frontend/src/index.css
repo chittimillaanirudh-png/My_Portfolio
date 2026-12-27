@@ -10,33 +10,39 @@
   --font-inter: "Inter", sans-serif;
 }
 
-html {
-  font-size: 16px;
-  max-width: 100%;
-  overflow-x: hidden;
-  scroll-behavior: smooth;
-  touch-action: pan-x pan-y;
-  -webkit-text-size-adjust: 100%;
-  text-size-adjust: 100%;
-}
+@layer base {
+  html {
+    font-size: 16px;
+    max-width: 100%;
+    overflow-x: clip;
+    scroll-behavior: smooth;
+    touch-action: pan-x pan-y;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
 
-body {
-  background-color: #e7d2b5;
-  background-color: var(--color-paper);
-  color: #1f1e1a;
-  color: var(--color-ink);
-  max-width: 100%;
-  overflow-x: hidden;
-  overflow-y: auto;
-  position: relative;
-  font-family: var(--font-inter);
-  touch-action: pan-x pan-y;
-  -webkit-text-size-adjust: 100%;
-  text-size-adjust: 100%;
-}
+  body {
+    background-color: #e7d2b5;
+    background-color: var(--color-paper);
+    color: #1f1e1a;
+    color: var(--color-ink);
+    max-width: 100%;
+    overflow-x: clip;
+    position: relative;
+    font-family: var(--font-inter);
+    touch-action: pan-x pan-y;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
 
-img {
-  max-width: 100%;
+  main, section, footer, header {
+    position: relative;
+    z-index: 2;
+  }
+
+  img {
+    max-width: 100%;
+  }
 }
 
 /* Keep large TV / ultrawide screens cleanly proportioned */
@@ -100,11 +106,6 @@ body.custom-cursor-active button {
   z-index: 0;
   pointer-events: none;
   background-color: transparent;
-}
-
-main, section, footer, header {
-  position: relative;
-  z-index: 2;
 }
 
 /* Loading Particles/Dust */
