@@ -28,13 +28,20 @@ export default function Home() {
   const portraitRef = useRef(null);
   const mobilePortraitRef = useRef(null);
   const scrollHintRef = useRef(null);
+  const hasPlayedEntranceRef = useRef(false);
 
   useEffect(() => {
     let isMounted = true;
     fetchLivePortfolio()
       .then((data) => {
         if (isMounted && data && data.homeBanner) {
-          setBanner(normalizeBanner(data.homeBanner));
+          setBanner((prev) => {
+            const next = normalizeBanner(data.homeBanner);
+            if (prev && JSON.stringify(prev) === JSON.stringify(next)) {
+              return prev;
+            }
+            return next;
+          });
         }
       })
       .catch((err) => console.error("Error loading home banner:", err));
@@ -242,20 +249,21 @@ export default function Home() {
         );
       }
 
-      // One-shot Canva-style entrance on initial load (only at top of page):
-      // 1) Background name fills cleanly left-to-right (clipPath, zero transform conflict)
+      // One-shot Canva-style entrance on initial load (only once, at top of page):
+      // 1) Background name fills bottom-to-top (clipPath, zero transform conflict)
       // 2) Centered portrait rises smoothly up from the bottom edge (inner <img>, zero transform conflict with outer ScrollTrigger wrapper)
       let entranceTl = null;
-      if (window.scrollY < 40) {
+      if (!hasPlayedEntranceRef.current && window.scrollY < 40) {
+        hasPlayedEntranceRef.current = true;
         entranceTl = gsap.timeline();
         if (titleEl) {
           entranceTl.fromTo(
             titleEl,
-            { clipPath: "inset(0% 100% 0% 0%)" },
+            { clipPath: "inset(100% 0% 0% 0%)" },
             {
               clipPath: "inset(0% 0% 0% 0%)",
               duration: 0.85,
-              ease: "power2.inOut",
+              ease: "power3.out",
               clearProps: "clipPath"
             },
             0.05
