@@ -63,7 +63,7 @@ export default function Home() {
     mm.add("(min-width: 1024px)", () => {
       // Clear any previous inline transforms before measuring resting IMAGE 2 layout
       const animatedEls = [titleEl, ...words, subtitleEl, rolesEl, descEl, buttonsEl, portraitEl, scrollHintEl].filter(Boolean);
-      gsap.set(animatedEls, { clearProps: "transform,opacity,maskImage,webkitMaskImage" });
+      gsap.set(animatedEls, { clearProps: "transform,opacity,clipPath,maskImage,webkitMaskImage" });
 
       const getTitleStart = () => {
         if (!titleEl) return { x: 0, y: 0, scale: 1 };
@@ -129,9 +129,10 @@ export default function Home() {
         gsap.set(portraitEl, { transformOrigin: "center bottom", willChange: "transform" });
       }
 
-      // Softly feather the right edge of the cutout PNG while centered in Phase 1
-      // (fades out completely once settled off the right edge of the viewport in Phase 3)
       const portraitImgEl = portraitEl ? portraitEl.querySelector("img") : null;
+      if (portraitImgEl) {
+        gsap.set(portraitImgEl, { clearProps: "maskImage,webkitMaskImage,transform" });
+      }
 
       const tl = gsap.timeline({
         scrollTrigger: {
@@ -161,23 +162,6 @@ export default function Home() {
             scale: 1,
             ease: "power2.inOut",
             duration: 0.95
-          },
-          0
-        );
-      }
-
-      if (portraitImgEl) {
-        tl.fromTo(
-          portraitImgEl,
-          {
-            webkitMaskImage: "linear-gradient(to left, transparent 0%, black 10%, black 100%)",
-            maskImage: "linear-gradient(to left, transparent 0%, black 10%, black 100%)"
-          },
-          {
-            webkitMaskImage: "linear-gradient(to left, black 0%, black 10%, black 100%)",
-            maskImage: "linear-gradient(to left, black 0%, black 10%, black 100%)",
-            ease: "power2.inOut",
-            duration: 0.7
           },
           0
         );
@@ -258,6 +242,40 @@ export default function Home() {
         );
       }
 
+      // One-shot Canva-style entrance on initial load (only at top of page):
+      // 1) Background name fills cleanly left-to-right (clipPath, zero transform conflict)
+      // 2) Centered portrait rises smoothly up from the bottom edge (inner <img>, zero transform conflict with outer ScrollTrigger wrapper)
+      let entranceTl = null;
+      if (window.scrollY < 40) {
+        entranceTl = gsap.timeline();
+        if (titleEl) {
+          entranceTl.fromTo(
+            titleEl,
+            { clipPath: "inset(0% 100% 0% 0%)" },
+            {
+              clipPath: "inset(0% 0% 0% 0%)",
+              duration: 0.85,
+              ease: "power2.inOut",
+              clearProps: "clipPath"
+            },
+            0.05
+          );
+        }
+        if (portraitImgEl) {
+          entranceTl.fromTo(
+            portraitImgEl,
+            { yPercent: 100 },
+            {
+              yPercent: 0,
+              duration: 0.9,
+              ease: "power3.out",
+              clearProps: "transform"
+            },
+            0.7
+          );
+        }
+      }
+
       // Refresh once web fonts (Bebas Neue) settle so bounding rects are exact
       let fontsActive = true;
       if (document.fonts && document.fonts.ready) {
@@ -268,6 +286,7 @@ export default function Home() {
 
       return () => {
         fontsActive = false;
+        if (entranceTl) entranceTl.kill();
       };
     });
 
@@ -310,7 +329,7 @@ export default function Home() {
   return (
     <section
       ref={heroRef}
-      className="relative w-full min-h-screen lg:h-screen flex flex-col justify-center overflow-x-clip"
+      className="relative w-full min-h-screen lg:h-screen flex flex-col justify-center overflow-x-clip lg:overflow-y-clip"
     >
       {/* Layer 3: Homepage Text & Content (z-10, sits behind portrait during Phase 1) */}
       <div className="relative z-10 w-full max-w-7xl mx-auto px-6 lg:px-12 pt-32 pb-16 lg:py-0">
