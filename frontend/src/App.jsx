@@ -24,7 +24,7 @@ function ScrollToTop() {
   const { pathname } = useLocation();
 
   useEffect(() => {
-    window.scrollTo(0, 0);
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
   }, [pathname]);
 
   return null;
@@ -32,6 +32,7 @@ function ScrollToTop() {
 
 function AppLayout() {
   const location = useLocation();
+  const isHome = location.pathname === "/";
 
   return (
     <div id="page-content" className="relative min-h-screen flex flex-col bg-paper overflow-x-hidden">
@@ -48,7 +49,7 @@ function AppLayout() {
       <Header />
 
       {/* Main Page Layout Container */}
-      <main className="flex-grow flex flex-col relative z-10 w-full max-w-7xl mx-auto px-6 lg:px-12">
+      <main className={`flex-grow flex flex-col relative z-10 w-full ${isHome ? "" : "max-w-7xl mx-auto px-6 lg:px-12"}`}>
         <AnimatePresence mode="wait">
           <Routes location={location} key={location.pathname}>
             <Route path="/" element={<Home />} />

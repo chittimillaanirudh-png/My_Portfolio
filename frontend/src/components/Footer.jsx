@@ -7,7 +7,7 @@ export default function Footer() {
   const isHome = location.pathname === "/";
 
   return (
-    <footer className={`w-full bg-transparent relative z-10 ${isHome ? 'lg:absolute lg:bottom-0 lg:left-0 lg:max-w-[55vw]' : ''}`}>
+    <footer className={`w-full bg-transparent relative ${isHome ? 'z-30 lg:absolute lg:bottom-0 lg:left-0 lg:max-w-[55vw]' : 'z-10'}`}>
       <div className="max-w-7xl mx-auto px-6 lg:px-12">
         <div className={`border-t border-ink/20 py-8 flex flex-col md:flex-row justify-between items-center gap-6 ${isHome ? 'lg:border-t-0 lg:py-4 lg:pt-0' : ''}`}>
           <div className="flex flex-col items-center md:items-start">
