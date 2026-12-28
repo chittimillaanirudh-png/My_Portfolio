@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { ArrowUpRight, Download, ArrowDown } from "lucide-react";
+import ParticleTitleCanvas from "../components/ParticleTitleCanvas";
 import { getCachedPortfolio, fetchLivePortfolio } from "../utils/portfolioStore";
 
 gsap.registerPlugin(ScrollTrigger);
@@ -29,6 +30,8 @@ export default function Home() {
   const mobilePortraitRef = useRef(null);
   const scrollHintRef = useRef(null);
   const hasPlayedEntranceRef = useRef(false);
+  const portraitRisePlayedRef = useRef(false);
+  const portraitImgRef = useRef(null);
 
   useEffect(() => {
     let isMounted = true;
@@ -136,9 +139,16 @@ export default function Home() {
         gsap.set(portraitEl, { transformOrigin: "center bottom", willChange: "transform" });
       }
 
+      // Hold portrait below the bottom edge until the ParticleTitleCanvas name rise finishes
+      // (then animate portraitImgRef up from below, triggered by onEntranceStarted callback)
       const portraitImgEl = portraitEl ? portraitEl.querySelector("img") : null;
       if (portraitImgEl) {
-        gsap.set(portraitImgEl, { clearProps: "maskImage,webkitMaskImage,transform" });
+        gsap.set(portraitImgEl, { clearProps: "maskImage,webkitMaskImage" });
+        if (!portraitRisePlayedRef.current && window.scrollY < 40) {
+          gsap.set(portraitImgEl, { yPercent: 100 });
+        } else {
+          gsap.set(portraitImgEl, { clearProps: "transform" });
+        }
       }
 
       const tl = gsap.timeline({
@@ -249,41 +259,6 @@ export default function Home() {
         );
       }
 
-      // One-shot Canva-style entrance on initial load (only once, at top of page):
-      // 1) Background name fills bottom-to-top (clipPath, zero transform conflict)
-      // 2) Centered portrait rises smoothly up from the bottom edge (inner <img>, zero transform conflict with outer ScrollTrigger wrapper)
-      let entranceTl = null;
-      if (!hasPlayedEntranceRef.current && window.scrollY < 40) {
-        hasPlayedEntranceRef.current = true;
-        entranceTl = gsap.timeline();
-        if (titleEl) {
-          entranceTl.fromTo(
-            titleEl,
-            { clipPath: "inset(100% 0% 0% 0%)" },
-            {
-              clipPath: "inset(0% 0% 0% 0%)",
-              duration: 0.85,
-              ease: "power3.out",
-              clearProps: "clipPath"
-            },
-            0.05
-          );
-        }
-        if (portraitImgEl) {
-          entranceTl.fromTo(
-            portraitImgEl,
-            { yPercent: 100 },
-            {
-              yPercent: 0,
-              duration: 0.9,
-              ease: "power3.out",
-              clearProps: "transform"
-            },
-            0.7
-          );
-        }
-      }
-
       // Refresh once web fonts (Bebas Neue) settle so bounding rects are exact
       let fontsActive = true;
       if (document.fonts && document.fonts.ready) {
@@ -294,7 +269,6 @@ export default function Home() {
 
       return () => {
         fontsActive = false;
-        if (entranceTl) entranceTl.kill();
       };
     });
 
@@ -330,6 +304,29 @@ export default function Home() {
     ScrollTrigger.refresh();
   };
 
+  const handleNameEntranceStarted = () => {
+    if (portraitRisePlayedRef.current) return;
+    portraitRisePlayedRef.current = true;
+    hasPlayedEntranceRef.current = true;
+    const imgEl = portraitImgRef.current;
+    if (!imgEl) return;
+    if (window.scrollY >= 40) {
+      gsap.set(imgEl, { clearProps: "transform" });
+      return;
+    }
+    gsap.fromTo(
+      imgEl,
+      { yPercent: 100 },
+      {
+        yPercent: 0,
+        duration: 0.9,
+        delay: 0.78,
+        ease: "power3.out",
+        clearProps: "transform"
+      }
+    );
+  };
+
   if (!banner) {
     return <div className="relative flex-grow min-h-[60vh] w-full" />;
   }
@@ -339,6 +336,15 @@ export default function Home() {
       ref={heroRef}
       className="relative w-full min-h-screen lg:h-screen flex flex-col justify-center overflow-x-clip lg:overflow-y-clip"
     >
+      {/* Layer 2.5: Ultra-dense dark ink particle layer for desktop hero title (synced to <h1>) */}
+      <ParticleTitleCanvas
+        heroRef={heroRef}
+        wordRefs={wordRefs}
+        titleText={banner.title || ""}
+        playEntrance={!hasPlayedEntranceRef.current && typeof window !== "undefined" && window.scrollY < 40}
+        onEntranceStarted={handleNameEntranceStarted}
+      />
+
       {/* Layer 3: Homepage Text & Content (z-10, sits behind portrait during Phase 1) */}
       <div className="relative z-10 w-full max-w-7xl mx-auto px-6 lg:px-12 pt-32 pb-16 lg:py-0">
         <div className="flex flex-col lg:grid lg:grid-cols-12 gap-8 lg:gap-12 items-center w-full">
@@ -352,7 +358,7 @@ export default function Home() {
 
             <h1
               ref={titleRef}
-              className="w-fit text-6xl sm:text-7xl md:text-8xl lg:text-9xl font-bebas text-ink leading-[0.85] tracking-tight"
+              className="w-fit text-6xl sm:text-7xl md:text-8xl lg:text-9xl font-bebas text-ink lg:text-transparent leading-[0.85] tracking-tight lg:pointer-events-none lg:select-none"
             >
               {(banner.title || "").split(" ").filter(Boolean).map((word, i) => (
                 <span
@@ -426,6 +432,7 @@ export default function Home() {
           className="hidden lg:flex lg:items-end lg:justify-center lg:absolute lg:right-0 lg:bottom-0 lg:w-[45vw] lg:h-screen z-20 pointer-events-none select-none overflow-visible"
         >
           <img
+            ref={portraitImgRef}
             key={banner.imageUrl}
             alt={banner.title || ""}
             src={banner.imageUrl}
