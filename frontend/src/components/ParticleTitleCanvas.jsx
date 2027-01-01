@@ -62,15 +62,13 @@ export default function ParticleTitleCanvas({
     let entranceStartTime = null;
     let entranceFinished = !playEntrance;
 
-    // Decoupled falling-particle pool (particles ONLY fall downward and fade out — never return!)
+    // Decoupled falling-particle pool (particles fall completely down off-screen — never vanish early or return!)
     const fActive = new Uint8Array(MAX_FALLING_PARTICLES);
     const fX = new Float32Array(MAX_FALLING_PARTICLES);
     const fY = new Float32Array(MAX_FALLING_PARTICLES);
     const fVX = new Float32Array(MAX_FALLING_PARTICLES);
     const fVY = new Float32Array(MAX_FALLING_PARTICLES);
     const fSize = new Float32Array(MAX_FALLING_PARTICLES);
-    const fAge = new Float32Array(MAX_FALLING_PARTICLES);
-    const fLife = new Float32Array(MAX_FALLING_PARTICLES);
     const fGrav = new Float32Array(MAX_FALLING_PARTICLES);
     let fCursor = 0;
 
@@ -83,9 +81,7 @@ export default function ParticleTitleCanvas({
       fVX[idx] = vx;
       fVY[idx] = vy;
       fSize[idx] = size;
-      fAge[idx] = 0;
-      fLife[idx] = 0.75 + randVal * 0.7;
-      fGrav[idx] = 420 + randVal * 340;
+      fGrav[idx] = 340 + randVal * 280;
     };
 
     const resize = () => {
@@ -437,26 +433,27 @@ export default function ParticleTitleCanvas({
                   r
                 );
               }
-              // Erase home cell cleanly and reset regrowth delay
+              // Erase home cell cleanly and reset staggered regrowth delay
               rg = 0;
-              rt = 0.55 + rand[i] * 0.75;
+              rt = 0.35 + Math.pow(rand[i], 0.85) * 1.45;
             }
           }
 
           if (rg < 1) {
+            // Every cell with rg < 1 is erased cleanly from solidCanvas
+            emptyIndices.push(i);
             if (rt > 0) {
               rt -= dt;
-              emptyIndices.push(i);
             } else {
-              // Regrow smoothly right in the exact same home position
-              rg += dt * (1.05 + rand[i] * 0.55);
+              // Regrow smoothly from a tiny pinpoint dot up to full solid ink right in place
+              rg += dt * (0.95 + rand[i] * 0.55);
               if (rg >= 1) {
                 rg = 1;
                 rt = 0;
               } else {
                 const eased = easeOutCubic(rg);
-                // eraseAlpha = 1 - eased; map to bucket 0..9
-                const bucketIdx = Math.min(REGROW_BUCKETS - 1, Math.floor((1 - eased) * REGROW_BUCKETS));
+                // Bucket by radius growth 0..9 (tiny dot -> full dot)
+                const bucketIdx = Math.min(REGROW_BUCKETS - 1, Math.floor(eased * REGROW_BUCKETS));
                 regrowBuckets[bucketIdx].push(i);
               }
             }
@@ -480,27 +477,19 @@ export default function ParticleTitleCanvas({
           continue;
         }
 
-        // Phase C: Razor-sharp solid letters with clean erased holes & smooth in-place regrowth
+        // Phase C: Razor-sharp untouched letters + clean erased holes + tiny growing dots clipped to glyph silhouette
         if (workCtx) {
           workCtx.globalCompositeOperation = "source-over";
           workCtx.globalAlpha = 1;
           workCtx.clearRect(0, 0, workCanvas.width, workCanvas.height);
           workCtx.drawImage(solidCanvas, 0, 0);
+
+          // 1) Completely erase EVERY cell that is not yet solid (zero stray 1px lines on D, H, T, L!)
           workCtx.globalCompositeOperation = "destination-out";
           workCtx.fillStyle = "#000";
-
-          // Generous hole overlap for empty cells guarantees zero 1px edge slivers on D, H, T, L, etc.
           const emptyHoleSize = (step + 2.2) * solidScale;
           const halfEmpty = emptyHoleSize * 0.5;
           const ehw = Math.ceil(emptyHoleSize);
-
-          // Tighter hole size for regrowing cells so they don't eat into neighboring regrown ink
-          const regrowHoleSize = (step + 0.65) * solidScale;
-          const halfRegrow = regrowHoleSize * 0.5;
-          const rhw = Math.ceil(regrowHoleSize);
-
-          // 1) Completely erased empty holes
-          workCtx.globalAlpha = 1;
           for (let k = 0; k < emptyIndices.length; k++) {
             const idx = emptyIndices[k];
             const hx = (homeX[idx] + padX) * solidScale;
@@ -508,17 +497,33 @@ export default function ParticleTitleCanvas({
             workCtx.fillRect(Math.floor(hx - halfEmpty), Math.floor(hy - halfEmpty), ehw, ehw);
           }
 
-          // 2) Partially regrown cells smoothly fading back in at their exact home spot
+          // 2) Draw regrowing particles as solid dark pinpoint dots growing smoothly from tiny -> full
+          workCtx.globalCompositeOperation = "source-over";
+          workCtx.fillStyle = INK_COLOR;
+          const minDotR = 0.22 * solidScale;
+          const maxDotR = (step * 0.78) * solidScale;
+          let drewAnyDot = false;
           for (let b = 0; b < REGROW_BUCKETS; b++) {
             const list = regrowBuckets[b];
             if (list.length === 0) continue;
-            workCtx.globalAlpha = (b + 1) / REGROW_BUCKETS;
+            drewAnyDot = true;
+            const ratio = (b + 0.5) / REGROW_BUCKETS;
+            const dotR = minDotR + (maxDotR - minDotR) * ratio;
+            workCtx.beginPath();
             for (let k = 0; k < list.length; k++) {
               const idx = list[k];
               const hx = (homeX[idx] + padX) * solidScale;
               const hy = (homeY[idx] + padY) * solidScale;
-              workCtx.fillRect(Math.floor(hx - halfRegrow), Math.floor(hy - halfRegrow), rhw, rhw);
+              workCtx.moveTo(hx + dotR, hy);
+              workCtx.arc(hx, hy, dotR, 0, Math.PI * 2);
             }
+            workCtx.fill();
+          }
+
+          // 3) Clip growing dots cleanly to the exact razor-sharp glyph silhouette
+          if (drewAnyDot) {
+            workCtx.globalCompositeOperation = "destination-in";
+            workCtx.drawImage(solidCanvas, 0, 0);
           }
 
           workCtx.globalAlpha = 1;
@@ -535,24 +540,20 @@ export default function ParticleTitleCanvas({
         }
       }
 
-      // Render decoupled falling particles (ONLY fall downward and fade away — never fly back up!)
+      // Render decoupled falling particles (solid dark specks fall ALL the way down off the screen!)
       ctx.fillStyle = INK_COLOR;
+      ctx.globalAlpha = 1;
       for (let i = 0; i < MAX_FALLING_PARTICLES; i++) {
         if (!fActive[i]) continue;
-        const age = fAge[i] + dt;
-        const life = fLife[i];
-        if (age >= life || fY[i] > height + 30) {
+        if (fY[i] > height + 30) {
           fActive[i] = 0;
           continue;
         }
-        fAge[i] = age;
         fVY[i] += fGrav[i] * dt;
-        fVX[i] *= Math.pow(0.28, dt); // gentle air drag
+        fVX[i] *= Math.pow(0.32, dt); // gentle air drag
         fX[i] += fVX[i] * dt;
         fY[i] += fVY[i] * dt;
 
-        const lifeRatio = 1 - age / life;
-        ctx.globalAlpha = lifeRatio * lifeRatio;
         const pw = fSize[i];
         ctx.fillRect(fX[i] - pw * 0.5, fY[i] - pw * 0.5, pw, pw);
       }
