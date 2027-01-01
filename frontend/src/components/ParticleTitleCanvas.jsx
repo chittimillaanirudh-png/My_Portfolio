@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from "react";
 
 const INK_COLOR = "#1f1e1a";
+const MAX_FALLING_PARTICLES = 8000;
 
 /**
  * Renders the hero title words as razor-sharp dark ink typography backed by an
@@ -11,9 +12,9 @@ const INK_COLOR = "#1f1e1a";
  *   rendered with crisp high-DPI per-letter rasters (zero blockiness/pixelation).
  * - At rest: blitted from a crisp high-DPI word raster so the letters are 100% solid
  *   thick dark ink — indistinguishable from native typography.
- * - Hover/move: touching letters punches microscopic holes in the word raster right where
- *   particles break loose, releasing thousands of tiny dark ink grains that crumble and
- *   fall downward, then smoothly reassemble into razor-sharp solid letters.
+ * - Hover/move: touching letters cleanly erases the exact ink area (including all
+ *   anti-aliased vertical edges on D, H, T, L, etc.), spawns tiny dark ink specks that
+ *   ONLY fall downward and fade away, and smoothly regrows the letters directly in place.
  */
 export default function ParticleTitleCanvas({
   heroRef,
@@ -41,6 +42,7 @@ export default function ParticleTitleCanvas({
     const mqDesktop = window.matchMedia("(min-width: 1024px)");
     let rafId = null;
     let isDisposed = false;
+    let lastNow = performance.now();
 
     const mouse = {
       x: -9999,
@@ -59,6 +61,32 @@ export default function ParticleTitleCanvas({
     let wordSystems = [];
     let entranceStartTime = null;
     let entranceFinished = !playEntrance;
+
+    // Decoupled falling-particle pool (particles ONLY fall downward and fade out — never return!)
+    const fActive = new Uint8Array(MAX_FALLING_PARTICLES);
+    const fX = new Float32Array(MAX_FALLING_PARTICLES);
+    const fY = new Float32Array(MAX_FALLING_PARTICLES);
+    const fVX = new Float32Array(MAX_FALLING_PARTICLES);
+    const fVY = new Float32Array(MAX_FALLING_PARTICLES);
+    const fSize = new Float32Array(MAX_FALLING_PARTICLES);
+    const fAge = new Float32Array(MAX_FALLING_PARTICLES);
+    const fLife = new Float32Array(MAX_FALLING_PARTICLES);
+    const fGrav = new Float32Array(MAX_FALLING_PARTICLES);
+    let fCursor = 0;
+
+    const spawnFallingParticle = (x, y, vx, vy, size, randVal) => {
+      const idx = fCursor;
+      fCursor = (fCursor + 1) % MAX_FALLING_PARTICLES;
+      fActive[idx] = 1;
+      fX[idx] = x;
+      fY[idx] = y;
+      fVX[idx] = vx;
+      fVY[idx] = vy;
+      fSize[idx] = size;
+      fAge[idx] = 0;
+      fLife[idx] = 0.75 + randVal * 0.7;
+      fGrav[idx] = 420 + randVal * 340;
+    };
 
     const resize = () => {
       const rect = heroEl.getBoundingClientRect();
@@ -80,7 +108,7 @@ export default function ParticleTitleCanvas({
 
       // Ultra-dense particle grid (tiny dark ink grains)
       const totalChars = Math.max(1, heroTitleWords.join("").length);
-      const step = totalChars <= 20 ? 1.5 : totalChars <= 30 ? 1.85 : 2.2;
+      const step = totalChars <= 20 ? 1.75 : totalChars <= 30 ? 2.1 : 2.4;
       const solidScale = 2.6;
 
       words.forEach((wordEl, wordIndex) => {
@@ -110,7 +138,7 @@ export default function ParticleTitleCanvas({
         const logicalH = h + padY * 2;
         const centerY = padY + h / 2 + fontSize * 0.04;
 
-        // 1) Low-res 1x canvas for dense particle coordinate sampling
+        // 1) Low-res 1x canvas for exhaustive edge-aware particle coordinate sampling
         const sampleCanvas = document.createElement("canvas");
         sampleCanvas.width = logicalW;
         sampleCanvas.height = logicalH;
@@ -135,7 +163,7 @@ export default function ParticleTitleCanvas({
         solCtx.textBaseline = "middle";
         solCtx.textAlign = "left";
 
-        // 3) Offscreen work canvas used when particles detach so untouched regions stay razor-sharp
+        // 3) Offscreen work canvas used when cells are erased/regrowing
         const workCanvas = document.createElement("canvas");
         workCanvas.width = solidCanvas.width;
         workCanvas.height = solidCanvas.height;
@@ -174,20 +202,38 @@ export default function ParticleTitleCanvas({
           cursorX += cw + letterSpacing;
         }
 
-        // Sample dense particle positions from the solid ink glyph pixels
+        // Edge-aware neighborhood sampling: if ANY pixel (even faint anti-aliased edge)
+        // exists inside a cell's footprint, create a cell for it so NO stray 1px vertical
+        // edge lines ever remain behind on D, H, T, L, or any other letter.
         const imgData = sctx.getImageData(0, 0, logicalW, logicalH).data;
         const homeXArr = [];
         const homeYArr = [];
         const randArr = [];
         const sizeArr = [];
 
+        const scanRadius = Math.ceil(step * 0.5) + 1;
         for (let y = 0; y < logicalH; y += step) {
-          const iy = Math.floor(y);
+          const cy = Math.floor(y);
+          const y0 = Math.max(0, cy - scanRadius);
+          const y1 = Math.min(logicalH - 1, cy + scanRadius);
           for (let x = 0; x < logicalW; x += step) {
-            const ix = Math.floor(x);
-            if (imgData[(iy * logicalW + ix) * 4 + 3] > 100) {
+            const cx = Math.floor(x);
+            const x0 = Math.max(0, cx - scanRadius);
+            const x1 = Math.min(logicalW - 1, cx + scanRadius);
+
+            let hasInk = false;
+            for (let sy = y0; sy <= y1 && !hasInk; sy++) {
+              const rowOffset = sy * logicalW;
+              for (let sx = x0; sx <= x1; sx++) {
+                if (imgData[(rowOffset + sx) * 4 + 3] > 8) {
+                  hasInk = true;
+                  break;
+                }
+              }
+            }
+
+            if (hasInk) {
               const r = Math.random();
-              // Keep exact grid coords for clean hole-punching (zero 1px hairline slivers)
               homeXArr.push(x - padX);
               homeYArr.push(y - padY);
               randArr.push(r);
@@ -198,6 +244,9 @@ export default function ParticleTitleCanvas({
         }
 
         const count = homeXArr.length;
+        const regrow = new Float32Array(count);
+        regrow.fill(1);
+
         nextSystems.push({
           wordEl,
           wordIndex,
@@ -219,11 +268,8 @@ export default function ParticleTitleCanvas({
           homeY: new Float32Array(homeYArr),
           rand: new Float32Array(randArr),
           size: new Float32Array(sizeArr),
-          dx: new Float32Array(count),
-          dy: new Float32Array(count),
-          vx: new Float32Array(count),
-          vy: new Float32Array(count),
-          cooldown: new Uint8Array(count)
+          regrow, // 1 = solid, 0 = erased empty hole, 0..1 = regrowing in place
+          regrowTimer: new Float32Array(count) // seconds before regrowth starts
         });
       });
 
@@ -247,8 +293,8 @@ export default function ParticleTitleCanvas({
         mouse.vx = 0;
         mouse.vy = 0;
       } else {
-        mouse.vx = Math.max(-18, Math.min(18, nx - mouse.prevX));
-        mouse.vy = Math.max(0, Math.min(18, ny - mouse.prevY));
+        mouse.vx = Math.max(-20, Math.min(20, nx - mouse.prevX));
+        mouse.vy = Math.max(0, Math.min(20, ny - mouse.prevY));
       }
       mouse.prevX = nx;
       mouse.prevY = ny;
@@ -271,6 +317,9 @@ export default function ParticleTitleCanvas({
 
     const render = (now) => {
       if (isDisposed) return;
+
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastNow) / 1000));
+      lastNow = now;
 
       if (!mqDesktop.matches) {
         ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -300,7 +349,9 @@ export default function ParticleTitleCanvas({
       const influenceRadius = 82;
       const influenceRadiusSq = influenceRadius * influenceRadius;
 
-      ctx.fillStyle = INK_COLOR;
+      // Buckets for smooth in-place regrowth alpha without excessive state switches
+      const REGROW_BUCKETS = 10;
+      const regrowBuckets = Array.from({ length: REGROW_BUCKETS }, () => []);
 
       for (let s = 0; s < wordSystems.length; s++) {
         const sys = wordSystems[s];
@@ -343,7 +394,7 @@ export default function ParticleTitleCanvas({
         }
 
         const {
-          count, homeX, homeY, rand, size, dx, dy, vx, vy, cooldown, step,
+          count, homeX, homeY, rand, size, regrow, regrowTimer, step,
           solidScale, solidCanvas, workCanvas, workCtx, logicalW, logicalH, padX, padY
         } = sys;
 
@@ -354,72 +405,71 @@ export default function ParticleTitleCanvas({
           mouse.y > originY - influenceRadius - 40 &&
           mouse.y < originY + liveRect.height + influenceRadius + 40;
 
-        let anyDisplaced = false;
+        let anyHoleOrRegrowing = false;
+        const emptyIndices = [];
+        for (let b = 0; b < REGROW_BUCKETS; b++) regrowBuckets[b].length = 0;
 
         for (let i = 0; i < count; i++) {
-          let pdx = dx[i];
-          let pdy = dy[i];
-          let pvx = vx[i];
-          let pvy = vy[i];
-          let cd = cooldown[i];
-
-          const targetX = originX + homeX[i] * scaleX;
-          const targetY = originY + homeY[i] * scaleY;
-          const curX = targetX + pdx;
-          const curY = targetY + pdy;
+          let rg = regrow[i];
+          let rt = regrowTimer[i];
 
           if (mouseInWordBand) {
-            const mx = curX - mouse.x;
-            const my = curY - mouse.y;
+            const px = originX + homeX[i] * scaleX;
+            const py = originY + homeY[i] * scaleY;
+            const mx = px - mouse.x;
+            const my = py - mouse.y;
             const distSq = mx * mx + my * my;
             if (distSq < influenceRadiusSq) {
-              const dist = Math.sqrt(distSq) || 1;
-              const force = 1 - dist / influenceRadius;
-              const strength = force * force * (3.2 + rand[i] * 2.8);
-              const nx = mx / dist;
-              // Strongly bias downward so broken particles crumble & fall down
-              pvx += nx * strength * 0.85 + mouse.vx * force * 0.25 + (rand[i] - 0.5) * 1.8;
-              pvy += Math.abs(strength) * 0.7 + force * (3.2 + rand[i] * 3.2) + mouse.vy * force * 0.2;
-              if (pvy < 0) pvy = 0;
-              cd = 12 + Math.floor(rand[i] * 14);
+              // If cell still has ink, detach a falling particle that ONLY falls down & fades
+              if (rg > 0.25) {
+                const dist = Math.sqrt(distSq) || 1;
+                const force = 1 - dist / influenceRadius;
+                const nx = mx / dist;
+                const r = rand[i];
+                const fvx = nx * (35 + force * 110) + mouse.vx * force * 6 + (r - 0.5) * 90;
+                const fvy = 45 + force * (120 + r * 140) + mouse.vy * force * 4;
+                spawnFallingParticle(
+                  px + (r - 0.5) * 1.4,
+                  py + (Math.random() - 0.5) * 1.4,
+                  fvx,
+                  fvy,
+                  size[i],
+                  r
+                );
+              }
+              // Erase home cell cleanly and reset regrowth delay
+              rg = 0;
+              rt = 0.55 + rand[i] * 0.75;
             }
           }
 
-          if (cd > 0) {
-            pvy += 0.30 + rand[i] * 0.24;
-            pvx *= 0.94;
-            pvy *= 0.94;
-            pdx += pvx;
-            pdy += pvy;
-            cd -= 1;
-            anyDisplaced = true;
-          } else if (pdx !== 0 || pdy !== 0 || Math.abs(pvx) > 0.05 || Math.abs(pvy) > 0.05) {
-            const spring = 0.075 + rand[i] * 0.035;
-            pvx += -pdx * spring;
-            pvy += -pdy * spring;
-            pvx *= 0.83;
-            pvy *= 0.83;
-            pdx += pvx;
-            pdy += pvy;
-            if (Math.abs(pdx) < 0.35 && Math.abs(pdy) < 0.35 && Math.abs(pvx) < 0.2 && Math.abs(pvy) < 0.2) {
-              pdx = 0;
-              pdy = 0;
-              pvx = 0;
-              pvy = 0;
+          if (rg < 1) {
+            if (rt > 0) {
+              rt -= dt;
+              emptyIndices.push(i);
             } else {
-              anyDisplaced = true;
+              // Regrow smoothly right in the exact same home position
+              rg += dt * (1.05 + rand[i] * 0.55);
+              if (rg >= 1) {
+                rg = 1;
+                rt = 0;
+              } else {
+                const eased = easeOutCubic(rg);
+                // eraseAlpha = 1 - eased; map to bucket 0..9
+                const bucketIdx = Math.min(REGROW_BUCKETS - 1, Math.floor((1 - eased) * REGROW_BUCKETS));
+                regrowBuckets[bucketIdx].push(i);
+              }
             }
+            if (rg < 1) anyHoleOrRegrowing = true;
           }
 
-          dx[i] = pdx;
-          dy[i] = pdy;
-          vx[i] = pvx;
-          vy[i] = pvy;
-          cooldown[i] = cd;
+          regrow[i] = rg;
+          regrowTimer[i] = rt;
         }
 
         // Phase B: Zero-overhead razor-sharp solid ink blit when undisturbed
-        if (!anyDisplaced) {
+        if (!anyHoleOrRegrowing) {
+          ctx.globalAlpha = 1;
           ctx.drawImage(
             solidCanvas,
             originX - padX * scaleX,
@@ -430,26 +480,51 @@ export default function ParticleTitleCanvas({
           continue;
         }
 
-        // Phase C: Razor-sharp untouched letters + microscopic holes where particles detached
-        // + ultra-tiny dark falling ink specks
+        // Phase C: Razor-sharp solid letters with clean erased holes & smooth in-place regrowth
         if (workCtx) {
           workCtx.globalCompositeOperation = "source-over";
+          workCtx.globalAlpha = 1;
           workCtx.clearRect(0, 0, workCanvas.width, workCanvas.height);
           workCtx.drawImage(solidCanvas, 0, 0);
           workCtx.globalCompositeOperation = "destination-out";
           workCtx.fillStyle = "#000";
 
-          const holeSize = (step + 1.55) * solidScale;
-          const halfHole = holeSize * 0.5;
-          for (let i = 0; i < count; i++) {
-            if (dx[i] !== 0 || dy[i] !== 0) {
-              const hx = (homeX[i] + padX) * solidScale;
-              const hy = (homeY[i] + padY) * solidScale;
-              workCtx.fillRect(Math.floor(hx - halfHole), Math.floor(hy - halfHole), Math.ceil(holeSize), Math.ceil(holeSize));
+          // Generous hole overlap for empty cells guarantees zero 1px edge slivers on D, H, T, L, etc.
+          const emptyHoleSize = (step + 2.2) * solidScale;
+          const halfEmpty = emptyHoleSize * 0.5;
+          const ehw = Math.ceil(emptyHoleSize);
+
+          // Tighter hole size for regrowing cells so they don't eat into neighboring regrown ink
+          const regrowHoleSize = (step + 0.65) * solidScale;
+          const halfRegrow = regrowHoleSize * 0.5;
+          const rhw = Math.ceil(regrowHoleSize);
+
+          // 1) Completely erased empty holes
+          workCtx.globalAlpha = 1;
+          for (let k = 0; k < emptyIndices.length; k++) {
+            const idx = emptyIndices[k];
+            const hx = (homeX[idx] + padX) * solidScale;
+            const hy = (homeY[idx] + padY) * solidScale;
+            workCtx.fillRect(Math.floor(hx - halfEmpty), Math.floor(hy - halfEmpty), ehw, ehw);
+          }
+
+          // 2) Partially regrown cells smoothly fading back in at their exact home spot
+          for (let b = 0; b < REGROW_BUCKETS; b++) {
+            const list = regrowBuckets[b];
+            if (list.length === 0) continue;
+            workCtx.globalAlpha = (b + 1) / REGROW_BUCKETS;
+            for (let k = 0; k < list.length; k++) {
+              const idx = list[k];
+              const hx = (homeX[idx] + padX) * solidScale;
+              const hy = (homeY[idx] + padY) * solidScale;
+              workCtx.fillRect(Math.floor(hx - halfRegrow), Math.floor(hy - halfRegrow), rhw, rhw);
             }
           }
+
+          workCtx.globalAlpha = 1;
           workCtx.globalCompositeOperation = "source-over";
 
+          ctx.globalAlpha = 1;
           ctx.drawImage(
             workCanvas,
             originX - padX * scaleX,
@@ -458,21 +533,31 @@ export default function ParticleTitleCanvas({
             logicalH * scaleY
           );
         }
-
-        // Draw only the displaced/falling tiny dark ink grains on top (with subtle organic jitter)
-        ctx.fillStyle = INK_COLOR;
-        for (let i = 0; i < count; i++) {
-          const pdx = dx[i];
-          const pdy = dy[i];
-          if (pdx === 0 && pdy === 0) continue;
-
-          const px = originX + homeX[i] * scaleX + pdx + (rand[i] - 0.5) * 1.4;
-          const py = originY + homeY[i] * scaleY + pdy + (rand[i] - 0.5) * 1.4;
-          const pw = size[i];
-          ctx.fillRect(px - pw * 0.5, py - pw * 0.5, pw, pw);
-        }
       }
 
+      // Render decoupled falling particles (ONLY fall downward and fade away — never fly back up!)
+      ctx.fillStyle = INK_COLOR;
+      for (let i = 0; i < MAX_FALLING_PARTICLES; i++) {
+        if (!fActive[i]) continue;
+        const age = fAge[i] + dt;
+        const life = fLife[i];
+        if (age >= life || fY[i] > height + 30) {
+          fActive[i] = 0;
+          continue;
+        }
+        fAge[i] = age;
+        fVY[i] += fGrav[i] * dt;
+        fVX[i] *= Math.pow(0.28, dt); // gentle air drag
+        fX[i] += fVX[i] * dt;
+        fY[i] += fVY[i] * dt;
+
+        const lifeRatio = 1 - age / life;
+        ctx.globalAlpha = lifeRatio * lifeRatio;
+        const pw = fSize[i];
+        ctx.fillRect(fX[i] - pw * 0.5, fY[i] - pw * 0.5, pw, pw);
+      }
+
+      ctx.globalAlpha = 1;
       if (!entranceFinished && !stillRising) {
         entranceFinished = true;
       }
@@ -485,6 +570,7 @@ export default function ParticleTitleCanvas({
       resize();
       buildWordSystems();
       startEntranceIfNeeded();
+      lastNow = performance.now();
       rafId = requestAnimationFrame(render);
     };
 
